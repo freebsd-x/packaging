@@ -7,7 +7,8 @@ release bundles and boot images. Developer and test tools live in
 | File          | Run as | What it does |
 |---------------|--------|--------------|
 | `mkpkg.sh`    | you    | Builds `dist/freebsd-x-<version>.pkg` from a meson build folder (`-g`: also `freebsd-x-dbg`) |
-| `install.sh`  | root   | Installs or upgrades the package, sets up the services; `-u` removes it |
+| `mkkmod.sh`   | you    | Builds `dist/freebsd-x-kmod-<version>.pkg`: the xdrm kernel modules |
+| `install.sh`  | root   | Installs or upgrades the packages, sets up the services; `-u` removes them |
 | `release.sh`  | you    | Packs every app as an `.xpkg` bundle, signs them, writes `catalog.json` |
 | `make-iso.sh` | root   | Builds a bootable FreeBSD-X ISO |
 | `make-usb.sh` | root   | Builds a USB image from the ISO's staged root |
@@ -59,8 +60,28 @@ lldb looks in `/usr/lib/debug` by default. Add the packages' folder:
 settings append target.debug-file-search-paths /usr/local/lib/debug
 ```
 
+## The xdrm kernel driver
+
+```sh
+packaging/mkkmod.sh                                  # as you
+sudo packaging/install.sh dist/freebsd-x-kmod-<v>.pkg
+```
+
+`freebsd-x-kmod` holds `xdrm.ko`, `xdrm_fb.ko` and `xdrm_intel.ko` and puts
+them in `/boot/modules`, then updates `linker.hints`. It never loads them and
+changes no boot setting (`kld_list`, `loader.conf`). Which display driver runs
+stays your choice.
+
+- **Built from a commit, not the working copy.** `mkkmod.sh` builds xdrm's
+  `HEAD`, or the commit given with `-r`, from a `git archive`, so uncommitted
+  edits and leftover objects never get into the package.
+- **Tied to the kernel.** Kernel modules only work with the kernel they were
+  built for. `mkkmod.sh` stops unless `/usr/src` matches the running kernel,
+  and `install.sh` refuses a package built for another one.
+- **Versioned to sort correctly.** The version is
+  `0.1.<__FreeBSD_version>.<commit date>`, so both a kernel upgrade and a newer
+  commit count as upgrades.
+
 ## Not yet
 
-- The `xdrm` kernel driver. It will be its own package, because it must match
-  the running kernel, and it will never load itself.
 - A ports `Makefile` for the FreeBSD ports tree.

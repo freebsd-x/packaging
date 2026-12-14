@@ -5,15 +5,20 @@
 #   install.sh -u [-n]                  uninstall
 #
 #   package.pkg  made by mkpkg.sh (default: the newest freebsd-x-*.pkg in
-#                packaging/dist). Give freebsd-x-dbg-*.pkg too for debug info.
+#                packaging/dist). Give freebsd-x-dbg-*.pkg too for debug info,
+#                and freebsd-x-kmod-*.pkg (mkkmod.sh) for the xdrm driver.
 #   -n           show what would be done; change nothing
-#   -u           remove FreeBSD-X and its rc.conf settings
+#   -u           remove FreeBSD-X (all three packages) and its rc.conf settings
 #
 # Install: pkg add the package (pkg tracks every file, fetches missing
 # dependencies), enable xsessiond and xblued in rc.conf, allow only the
 # installed compositor to use them, and restart them. The services are left
 # alone while a desktop is running (it is using them): stop the desktop and
 # run the printed command.
+#
+# The kmod package only puts the xdrm modules in /boot/modules: nothing is
+# loaded and no boot setting changes. It is refused unless it was built for
+# the running kernel.
 #
 # Build the package first, as your own user:  packaging/mkpkg.sh
 
@@ -57,10 +62,14 @@ if [ "$UNINSTALL" -eq 1 ]; then
         fi
     done
     run sysrc -x xsessiond_enable xsessiond_compositor xblued_enable xblued_compositor || true
-    for p in "$NAME-dbg" "$NAME"; do
+    for p in "$NAME-dbg" "$NAME" "$NAME-kmod"; do
         if installed "$p"; then run pkg delete -y "$p"; fi
     done
     echo "=> FreeBSD-X removed. Bluetooth pairings, if any, stay in /var/db/xblued."
+    if grep -qs xdrm /etc/rc.conf /etc/rc.conf.d/kld /boot/loader.conf /boot/loader.conf.d/*; then
+        echo "   Boot settings still name xdrm (kld_list or loader.conf); the next boot"
+        echo "   falls back to the text console until you change them."
+    fi
     exit 0
 fi
 
@@ -70,18 +79,26 @@ if [ $# -eq 0 ]; then
     [ -n "$newest" ] || die "no package in $HERE/dist; build one first (as your user): $HERE/mkpkg.sh"
     set -- "$newest"
 fi
+DESKTOP=0
 for f in "$@"; do
     [ -r "$f" ] || die "cannot read $f"
     n=$(pkg query -F "$f" '%n-%v' 2>/dev/null) && [ -n "$n" ] || die "$f is not a package"
     case ${n%-*} in
-        "$NAME"|"$NAME-dbg") ;;
+        "$NAME") DESKTOP=1 ;;
+        "$NAME-dbg") ;;
+        "$NAME-kmod")
+            # Kernel modules work only with the kernel they were built for.
+            want=$(pkg query -F "$f" '%At=%Av' | sed -n 's/^FreeBSD_version=//p')
+            [ "$want" = "$(uname -K)" ] ||
+                die "$f is for kernel $want, this one is $(uname -K); rebuild it (mkkmod.sh)"
+            ;;
         *) die "$f is ${n%-*}, not $NAME" ;;
     esac
     echo "=> $n"
 done
 
 # Names this seat daemon has had before (fbx-seatd → fbx-sessiond → xsessiond).
-for old in fbx-seatd fbx-sessiond; do
+[ "$DESKTOP" -eq 0 ] || for old in fbx-seatd fbx-sessiond; do
     if [ -e "$PREFIX/etc/rc.d/$old" ] || [ -e "$PREFIX/bin/$old" ]; then
         run service "$old" onestop || true
         run sysrc -x "fbx_${old#fbx-}_enable" || true
@@ -92,6 +109,11 @@ done
 # One pkg add for all of them: it takes a dependency (freebsd-x for -dbg) from
 # the same folder if it is there. -f replaces an installed version, same or not.
 run pkg add -f "$@"
+
+if [ "$DESKTOP" -eq 0 ]; then
+    echo "=> Installed."
+    exit 0
+fi
 
 # Only the installed, root-owned compositor may use the root daemons: a
 # compositor in a user-writable build folder could be swapped for anything.
