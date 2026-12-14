@@ -1,0 +1,113 @@
+#!/bin/sh
+# packaging/install.sh — install, upgrade or remove FreeBSD-X (run as root).
+#
+#   install.sh [-n] [package.pkg ...]   install or upgrade
+#   install.sh -u [-n]                  uninstall
+#
+#   package.pkg  made by mkpkg.sh (default: the newest freebsd-x-*.pkg in
+#                packaging/dist). Give freebsd-x-dbg-*.pkg too for debug info.
+#   -n           show what would be done; change nothing
+#   -u           remove FreeBSD-X and its rc.conf settings
+#
+# Install: pkg add the package (pkg tracks every file, fetches missing
+# dependencies), enable xsessiond and xblued in rc.conf, allow only the
+# installed compositor to use them, and restart them. The services are left
+# alone while a desktop is running (it is using them): stop the desktop and
+# run the printed command.
+#
+# Build the package first, as your own user:  packaging/mkpkg.sh
+
+set -eu
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+PREFIX=/usr/local
+NAME=freebsd-x
+COMPOSITOR="$PREFIX/bin/freebsdx"
+SERVICES="xsessiond xblued"
+
+DRY=0
+UNINSTALL=0
+while getopts nu opt; do
+    case $opt in
+        n) DRY=1 ;;
+        u) UNINSTALL=1 ;;
+        *) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 2 ;;
+    esac
+done
+shift $((OPTIND - 1))
+
+die() { echo "install: $*" >&2; exit 1; }
+run() {
+    echo "+ $*"
+    [ "$DRY" -eq 1 ] || "$@"
+}
+
+[ "$DRY" -eq 1 ] || [ "$(id -u)" -eq 0 ] || die "must run as root (sudo $0 $*)"
+
+desktop_running() { pgrep -x freebsdx >/dev/null 2>&1; }
+installed() { pkg info -e "$1" 2>/dev/null; }
+
+# ── Uninstall ─────────────────────────────────────────────────────────────────
+if [ "$UNINSTALL" -eq 1 ]; then
+    [ $# -eq 0 ] || die "-u takes no package"
+    desktop_running && die "a desktop is running; stop it first (fbx-stopx)"
+    for svc in $SERVICES; do
+        if [ -x "$PREFIX/etc/rc.d/$svc" ]; then
+            run service "$svc" onestop || true
+        fi
+    done
+    run sysrc -x xsessiond_enable xsessiond_compositor xblued_enable xblued_compositor || true
+    for p in "$NAME-dbg" "$NAME"; do
+        if installed "$p"; then run pkg delete -y "$p"; fi
+    done
+    echo "=> FreeBSD-X removed. Bluetooth pairings, if any, stay in /var/db/xblued."
+    exit 0
+fi
+
+# ── Install / upgrade ─────────────────────────────────────────────────────────
+if [ $# -eq 0 ]; then
+    newest=$(ls -t "$HERE"/dist/"$NAME"-[0-9]*.pkg 2>/dev/null | head -1 || true)
+    [ -n "$newest" ] || die "no package in $HERE/dist; build one first (as your user): $HERE/mkpkg.sh"
+    set -- "$newest"
+fi
+for f in "$@"; do
+    [ -r "$f" ] || die "cannot read $f"
+    n=$(pkg query -F "$f" '%n-%v' 2>/dev/null) && [ -n "$n" ] || die "$f is not a package"
+    case ${n%-*} in
+        "$NAME"|"$NAME-dbg") ;;
+        *) die "$f is ${n%-*}, not $NAME" ;;
+    esac
+    echo "=> $n"
+done
+
+# Names this seat daemon has had before (fbx-seatd → fbx-sessiond → xsessiond).
+for old in fbx-seatd fbx-sessiond; do
+    if [ -e "$PREFIX/etc/rc.d/$old" ] || [ -e "$PREFIX/bin/$old" ]; then
+        run service "$old" onestop || true
+        run sysrc -x "fbx_${old#fbx-}_enable" || true
+        run rm -f "$PREFIX/bin/$old" "$PREFIX/etc/rc.d/$old"
+    fi
+done
+
+# One pkg add for all of them: it takes a dependency (freebsd-x for -dbg) from
+# the same folder if it is there. -f replaces an installed version, same or not.
+run pkg add -f "$@"
+
+# Only the installed, root-owned compositor may use the root daemons: a
+# compositor in a user-writable build folder could be swapped for anything.
+run sysrc xsessiond_enable=YES xsessiond_compositor="$COMPOSITOR"
+run sysrc xblued_enable=YES xblued_compositor="$COMPOSITOR"
+
+if desktop_running; then
+    echo
+    echo "=> A desktop is running, so the services were not restarted. Stop it"
+    echo "   (fbx-stopx), then, as root:"
+    echo "     service xsessiond restart && service xblued restart"
+    echo "   and start the installed desktop as your user: fbx-startx"
+else
+    for svc in $SERVICES; do
+        run service "$svc" restart
+    done
+    echo
+    echo "=> Installed. Start the desktop as your user, on a console: fbx-startx"
+fi
