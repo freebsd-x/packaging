@@ -1,0 +1,93 @@
+#!/bin/sh
+# packaging/ports/update.sh — pin the ports to the repos' pushed commits.
+#
+#   packaging/ports/update.sh [-n]
+#
+#   -n  only rewrite the Makefiles; don't fetch or regenerate distinfo
+#
+# x11-wm/freebsd-x: one GH_TUPLE per repo in the manifest (except manifest
+# and packaging, which aren't built, and xdrm's kernel side, which is the kmod
+# port), each at its origin/main and in the manifest's path. DISTVERSION =
+# the project version + the date of the newest commit pinned.
+# graphics/freebsd-x-kmod: xdrm's origin/main and its date.
+#
+# Only pushed commits can be fetched, so origin/main is used, not HEAD: a
+# repo with commits not pushed yet is pinned without them (and named).
+# Then `make makesum` downloads the tarballs and rewrites distinfo.
+
+set -eu
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+MANIFEST="$ROOT/manifest/default.xml"
+DESKTOP="$HERE/x11-wm/freebsd-x"
+KMOD="$HERE/graphics/freebsd-x-kmod"
+SKIP="manifest packaging"
+
+FETCH=1
+[ "${1:-}" = -n ] && FETCH=0
+
+die() { echo "update: $*" >&2; exit 1; }
+
+# name path, for every project in the manifest
+projects() {
+    sed -n 's|.*<project name="\([^"]*\)"[[:space:]]*path="\([^"]*\)".*|\1 \2|p' "$MANIFEST"
+}
+
+pin() {    # path → short hash of origin/main (warns about unpushed commits)
+    git -C "$ROOT/$1" rev-parse --verify -q origin/main >/dev/null ||
+        die "$1 has no origin/main"
+    ahead=$(git -C "$ROOT/$1" rev-list --count origin/main..HEAD)
+    [ "$ahead" -eq 0 ] ||
+        echo "update: note: $1 has $ahead commit(s) not pushed; pinning without them" >&2
+    git -C "$ROOT/$1" rev-parse --short=12 origin/main
+}
+
+when() {   # path → commit date of origin/main, YYYYMMDDHHMM (UTC)
+    TZ=UTC git -C "$ROOT/$1" log -1 --format=%cd --date=format-local:%Y%m%d%H%M origin/main
+}
+
+# ── x11-wm/freebsd-x ──────────────────────────────────────────────────────────
+tuples="$(mktemp)"
+trap 'rm -f "$tuples"' EXIT
+projects | while read -r name path; do
+    case " $SKIP " in *" $name "*) continue ;; esac
+    # GH_TUPLE group: letters, digits and _ only.
+    group=$(echo "$name" | tr 'A-Z-' 'a-z_')
+    echo "freebsd-x:$name:$(pin "$path"):$group/$path $(when "$path")"
+done > "$tuples"
+[ -s "$tuples" ] || die "no projects read from $MANIFEST"
+newest=$(cut -d' ' -f2 "$tuples" | sort -n | tail -1)
+n=$(wc -l < "$tuples" | tr -d ' ')
+base=$(sed -n "s/^[[:space:]]*version[[:space:]]*:[[:space:]]*'\([^']*\)'.*/\1/p" \
+       "$ROOT/build/meson.build" | head -1)
+[ -n "$base" ] || die "no project version in build/meson.build"
+
+python3 - "$DESKTOP/Makefile" "$base.$newest" "$tuples" <<'EOF'
+import re, sys
+path, version, tuples = sys.argv[1:]
+lines = [l.split()[0] for l in open(tuples) if l.strip()]
+body = "GH_TUPLE=\t" + " \\\n\t\t".join(lines) + "\n"
+s = open(path).read()
+s, k = re.subn(r"(# BEGIN GH_TUPLE \(update.sh\)\n).*?(# END GH_TUPLE)",
+               lambda m: m.group(1) + body + m.group(2), s, flags=re.S)
+assert k == 1, "GH_TUPLE markers not found"
+s, k = re.subn(r"^DISTVERSION=\t.*$", "DISTVERSION=\t" + version, s, flags=re.M)
+assert k == 1
+open(path, "w").write(s)
+EOF
+echo "=> x11-wm/freebsd-x $base.$newest ($n repos)"
+
+# ── graphics/freebsd-x-kmod ───────────────────────────────────────────────────
+xh=$(pin kernel/xdrm)
+xd=$(when kernel/xdrm)
+sed -i '' -e "s/^GH_TAGNAME=.*/GH_TAGNAME=	$xh/" \
+          -e "s/^XDRM_DATE=.*/XDRM_DATE=	$xd/" "$KMOD/Makefile"
+echo "=> graphics/freebsd-x-kmod xdrm $xh ($xd)"
+
+if [ "$FETCH" -eq 1 ]; then
+    for port in "$DESKTOP" "$KMOD"; do
+        echo "=> distinfo: ${port#"$HERE"/}"
+        make -C "$port" makesum DISTDIR="${DISTDIR:-$HERE/.distfiles}" >/dev/null
+    done
+fi

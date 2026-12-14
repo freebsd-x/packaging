@@ -12,6 +12,7 @@ release bundles and boot images. Developer and test tools live in
 | `release.sh`  | you    | Packs every app as an `.xpkg` bundle, signs them, writes `catalog.json` |
 | `make-iso.sh` | root   | Builds a bootable FreeBSD-X ISO |
 | `make-usb.sh` | root   | Builds a USB image from the ISO's staged root |
+| `ports/`      | —      | The FreeBSD ports: `x11-wm/freebsd-x`, `graphics/freebsd-x-kmod`; `ports/update.sh` pins them |
 
 ## Install the desktop
 
@@ -82,6 +83,40 @@ stays your choice.
   `0.1.<__FreeBSD_version>.<commit date>`, so both a kernel upgrade and a newer
   commit count as upgrades.
 
-## Not yet
+## Ports
 
-- A ports `Makefile` for the FreeBSD ports tree.
+`ports/` is a ports overlay with two ports. They build from the GitHub
+repos, not from a checkout:
+
+| Port | Builds |
+|------|--------|
+| `x11-wm/freebsd-x`       | the desktop: one meson build over the manifest's repos, each a `GH_TUPLE` pinned to a commit |
+| `graphics/freebsd-x-kmod` | the xdrm kernel modules (`USES=kmod`), versioned by the kernel they are built for |
+
+The desktop port fetches each repo into the manifest's path and links the
+build repo's `meson.build` to the top, as `repo sync` does. It passes
+`-Dtests=disabled`, so it builds no tests, and with the default release build
+the binaries are stripped.
+
+To move the ports to the latest pushed commits (as you, after pushing):
+
+```sh
+packaging/ports/update.sh      # pin origin/main of every repo, set versions,
+                               # fetch the tarballs, rewrite distinfo
+```
+
+Only pushed commits can be fetched, so `update.sh` pins `origin/main` and
+names any repo with commits not pushed yet.
+
+Build them with poudriere, using `ports/` as an overlay:
+
+```sh
+poudriere ports -c -p fbx -m null -M /path/to/packaging/ports
+poudriere bulk -j <jail> -O fbx x11-wm/freebsd-x graphics/freebsd-x-kmod
+```
+
+Or straight from the overlay, without poudriere:
+
+```sh
+cd packaging/ports/x11-wm/freebsd-x && make package
+```

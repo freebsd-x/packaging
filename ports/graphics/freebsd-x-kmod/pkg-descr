@@ -1,0 +1,7 @@
+xdrm is FreeBSD-X's own DRM framework, written natively for FreeBSD
+(without linuxkpi): xdrm.ko, the framework; xdrm_fb.ko, a framebuffer
+driver; and xdrm_intel.ko, the Intel display driver.
+
+Only one display stack can run at a time: xdrm refuses to load while
+drm-kmod (i915kms, amdgpu, radeonkms) is loaded. Installing this port
+loads nothing and changes no boot setting.

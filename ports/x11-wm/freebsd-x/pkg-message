@@ -1,0 +1,17 @@
+[
+{ type: install
+  message: <<EOM
+To use FreeBSD-X as the desktop:
+
+  sysrc xsessiond_enable=YES
+  sysrc xsessiond_compositor=%%PREFIX%%/bin/freebsdx
+  service xsessiond start
+  fbx-startx            (as your user, on a console)
+
+Optional, for Bluetooth:
+
+  sysrc xblued_enable=YES xblued_compositor=%%PREFIX%%/bin/freebsdx
+  service xblued start
+EOM
+}
+]

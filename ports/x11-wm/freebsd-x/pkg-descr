@@ -1,0 +1,4 @@
+FreeBSD-X is a desktop for FreeBSD: the freebsdx compositor (Vulkan and
+DRM), the xsessiond seat and login daemon, the shell, the xkit toolkit and
+its shared library, the xweb engine, the built-in apps, and the headers and
+pkg-config file for building apps against the SDK.

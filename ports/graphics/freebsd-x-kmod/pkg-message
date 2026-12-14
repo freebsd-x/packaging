@@ -1,0 +1,10 @@
+[
+{ type: install
+  message: <<EOM
+Nothing was loaded and no boot setting changed. From a text console,
+without drm-kmod loaded:
+
+  kldload xdrm xdrm_fb          (or xdrm_intel on Intel graphics)
+EOM
+}
+]
