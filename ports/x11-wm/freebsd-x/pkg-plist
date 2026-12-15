@@ -8,6 +8,7 @@ bin/colorpicker
 bin/contacts
 bin/demoapp
 bin/diskmanager
+bin/fbx-hwreport
 bin/fbx-open
 bin/fbx-restartx
 bin/fbx-screenshot

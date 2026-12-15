@@ -14,6 +14,10 @@ release bundles and boot images. Developer and test tools live in
 | `make-usb.sh` | root   | Builds a USB image from the ISO's staged root |
 | `ports/`      | —      | The FreeBSD ports: `x11-wm/freebsd-x`, `graphics/freebsd-x-kmod`; `ports/update.sh` pins them |
 
+Trying it on a machine other than the development laptop:
+[ANOTHER-MACHINE.md](ANOTHER-MACHINE.md) (what to take, what to try, and
+`fbx-hwreport` for the report to bring back).
+
 ## Install the desktop
 
 ```sh
