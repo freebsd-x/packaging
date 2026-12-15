@@ -72,8 +72,15 @@ sudo cp freebsd-x-repo.pub /usr/local/etc/ssl/
 sudo pkg update && sudo pkg install freebsd-x
 ```
 
-Then `pkg upgrade` brings each new snapshot. `install.sh` is still needed
-once, for the services and `rc.conf`.
+Then `pkg upgrade` brings each new snapshot, and so does the desktop: Package
+Updates has Check, and Update when there is a new one. `xsessiond` runs
+`/usr/local/libexec/freebsdx-update` for it as root, which updates only
+`freebsd-x` and the libraries it needs, only from the signed repository named
+`FreeBSD-X`, after making a boot environment to go back to. `install.sh` is
+still needed once, for the services and `rc.conf`.
+
+`DIR` can be a folder on the machine too (`file:///…` as REPO_URL).
+`test-repo.sh` tries all of this in a temporary folder, as a normal user.
 
 ## Debug info
 
