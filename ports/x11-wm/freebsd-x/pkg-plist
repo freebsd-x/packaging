@@ -10,6 +10,7 @@ bin/demoapp
 bin/diskmanager
 bin/fbx-open
 bin/fbx-restartx
+bin/fbx-screenshot
 bin/fbx-session
 bin/fbx-startx
 bin/fbx-stopx
