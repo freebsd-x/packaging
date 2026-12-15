@@ -33,7 +33,7 @@ LIB_DEPENDS=	libavcodec.so:multimedia/ffmpeg \
 		libwayland-server.so:graphics/wayland \
 		libxkbcommon.so:x11/libxkbcommon
 
-USES=		gl meson pkgconfig python:build ssl
+USES=		gl jpeg meson pkgconfig python:build ssl
 USE_GL=		egl gbm glesv2
 USE_LDCONFIG=	yes
 
