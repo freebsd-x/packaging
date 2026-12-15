@@ -9,6 +9,7 @@ release bundles and boot images. Developer and test tools live in
 | `mkpkg.sh`    | you    | Builds `dist/freebsd-x-<version>.pkg` from a meson build folder (`-g`: also `freebsd-x-dbg`) |
 | `mkkmod.sh`   | you    | Builds `dist/freebsd-x-kmod-<version>.pkg`: the xdrm kernel modules |
 | `install.sh`  | root   | Installs or upgrades the packages, sets up the services; `-u` removes them |
+| `mkrepo.sh`   | you    | Builds a signed pkg repository from `dist/`, so machines install and upgrade with `pkg` |
 | `release.sh`  | you    | Packs every app as an `.xpkg` bundle, signs them, writes `catalog.json` |
 | `make-iso.sh` | root   | Builds a bootable FreeBSD-X ISO |
 | `make-usb.sh` | root   | Builds a USB image from the ISO's staged root |
@@ -47,6 +48,32 @@ removal are clean, and it fetches missing dependencies. Then it:
 
 `-n` shows what it would do without doing it. `sudo packaging/install.sh -u`
 removes the packages and their `rc.conf` settings.
+
+## A package repository
+
+`mkrepo.sh` turns the packages in `dist/` into a signed pkg(8) repository.
+Machines that use it install and upgrade FreeBSD-X with `pkg`, like any
+other software, and pkg refuses an index not signed by the repository's
+key.
+
+```sh
+openssl genrsa -out freebsd-x-repo.key 4096        # once; keep it private
+openssl rsa -in freebsd-x-repo.key -pubout -out freebsd-x-repo.pub
+packaging/mkrepo.sh -k freebsd-x-repo.key          # → dist/repo
+```
+
+Serve `dist/repo` over HTTPS as it is. It holds `<ABI>/latest/` (the
+packages and their signed index) and `FreeBSD-X.conf`. On each machine:
+
+```sh
+# FreeBSD-X.conf, with REPO_URL set to where dist/repo is served:
+sudo cp FreeBSD-X.conf /usr/local/etc/pkg/repos/
+sudo cp freebsd-x-repo.pub /usr/local/etc/ssl/
+sudo pkg update && sudo pkg install freebsd-x
+```
+
+Then `pkg upgrade` brings each new snapshot. `install.sh` is still needed
+once, for the services and `rc.conf`.
 
 ## Debug info
 
