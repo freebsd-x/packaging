@@ -45,6 +45,7 @@ bin/xarchive
 bin/xfetch
 bin/xlogin
 bin/xpkg
+bin/xrecord
 bin/xsessiond
 bin/xshell
 bin/xwayland-bridge
