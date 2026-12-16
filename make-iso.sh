@@ -63,7 +63,6 @@ bundle_app() {
 bundle_app "DemoApp" "demoapp"
 bundle_app "Settings" "settings_app"
 bundle_app "Calculator" "calculator"
-bundle_app "Installer" "installer"
 bundle_app "Terminal" "terminal"
 
 # 4. System Configuration

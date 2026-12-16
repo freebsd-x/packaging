@@ -26,7 +26,6 @@ bin/freebsdx-health
 bin/freebsdx-verify
 bin/gpudemo
 bin/imageviewer
-bin/installer
 bin/lockscreen
 bin/mail
 bin/maps
@@ -144,8 +143,6 @@ share/freebsdx/apps/GpuDemo.xapp/Resources/icon.svg
 share/freebsdx/apps/GpuDemo.xapp/manifest.json
 share/freebsdx/apps/ImageViewer.xapp/Resources/icon.svg
 share/freebsdx/apps/ImageViewer.xapp/manifest.json
-share/freebsdx/apps/Installer.xapp/Resources/icon.svg
-share/freebsdx/apps/Installer.xapp/manifest.json
 share/freebsdx/apps/Mail.xapp/Resources/icon.svg
 share/freebsdx/apps/Mail.xapp/manifest.json
 share/freebsdx/apps/Maps.xapp/Resources/icon.svg

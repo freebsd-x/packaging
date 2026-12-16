@@ -69,7 +69,6 @@ GH_TUPLE=	freebsd-x:protocol:d65c4f3e44e4:protocol/include \
 		freebsd-x:FontManager:134b99aceb4b:fontmanager/apps/FontManager.xapp \
 		freebsd-x:GpuDemo:aebca808d221:gpudemo/apps/GpuDemo.xapp \
 		freebsd-x:ImageViewer:cd3e522c2c23:imageviewer/apps/ImageViewer.xapp \
-		freebsd-x:Installer:d2084c70c918:installer/apps/Installer.xapp \
 		freebsd-x:Mail:ef343ad56c49:mail/apps/Mail.xapp \
 		freebsd-x:Maps:8b705597b4b0:maps/apps/Maps.xapp \
 		freebsd-x:MusicPlayer:bcc434dc1bba:musicplayer/apps/MusicPlayer.xapp \
