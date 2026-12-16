@@ -28,6 +28,7 @@ LIB_DEPENDS=	libavcodec.so:multimedia/ffmpeg \
 		libinput.so:x11/libinput \
 		libpng16.so:graphics/png \
 		libpoppler-cpp.so:graphics/poppler \
+		libpoppler.so:graphics/poppler \
 		libudev.so:devel/libudev-devd \
 		libvulkan.so:graphics/vulkan-loader \
 		libwayland-server.so:graphics/wayland \
