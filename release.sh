@@ -6,8 +6,10 @@
 #                      [--out-dir <dir>] [--catalog-url <url>]
 #
 # What it does:
-#   1. (Optional) compile a release build if build-dir doesn't already have an xpkg binary
-#   2. xpkg pack every apps/*.xapp → <out-dir>/<AppName>-<version>.xpkg
+#   1. compile the build in build-dir (set up as a release build if there's none)
+#   2. xpkg pack every apps/*.xapp → <out-dir>/<AppName>-<version>.xpkg, with the
+#      program just built in its bin/ (not the one committed in the bundle, which is
+#      old); an app the build doesn't make is left out
 #   3. (Optional) sign each .xpkg with minisign using the provided secret key
 #   4. Generate <out-dir>/catalog.json with SHA-256, size, and version metadata
 #   5. (Optional) git tag <version> if --tag flag is passed
@@ -72,22 +74,20 @@ echo "  Sign key   : ${SIGN_KEY:-<none — signing skipped>}"
 echo "  Catalog URL: ${CATALOG_URL}"
 echo ""
 
-# ─── locate xpkg binary ───────────────────────────────────────────────────────
-XPKG="${BUILD_DIR}/xpkg"
-if [ ! -x "${XPKG}" ]; then
-    echo "==> xpkg not found at ${XPKG}; running meson compile…"
-    if ! command -v meson >/dev/null 2>&1; then
-        echo "Error: meson not found. Install it or pass --build-dir pointing to a completed build." >&2
-        exit 1
-    fi
-    if [ ! -f "${BUILD_DIR}/build.ninja" ]; then
-        echo "==> No build.ninja in ${BUILD_DIR}; running meson setup…"
-        meson setup "${BUILD_DIR}" "${REPO_ROOT}" \
-            --buildtype=release \
-            -Denable_vulkan_validation=false
-    fi
-    meson compile -C "${BUILD_DIR}" xpkg
+# ─── build (the apps' programs go into the packages) ─────────────────────────
+if ! command -v meson >/dev/null 2>&1; then
+    echo "Error: meson not found. Install it or pass --build-dir pointing to a completed build." >&2
+    exit 1
 fi
+if [ ! -f "${BUILD_DIR}/build.ninja" ]; then
+    echo "==> No build.ninja in ${BUILD_DIR}; running meson setup…"
+    meson setup "${BUILD_DIR}" "${REPO_ROOT}" \
+        --buildtype=release \
+        -Denable_vulkan_validation=false
+fi
+echo "==> Building in ${BUILD_DIR}…"
+meson compile -C "${BUILD_DIR}"
+XPKG="${BUILD_DIR}/xpkg"
 echo "==> xpkg: ${XPKG}"
 
 # ─── create output directory ──────────────────────────────────────────────────
@@ -99,14 +99,42 @@ echo "==> Packing .xapp bundles…"
 
 PACKED=0
 FAILED=0
+LEFT_OUT=0
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/freebsdx-release.XXXXXX")"
+trap 'rm -rf "${STAGE}"' EXIT
+
+# The program built for a bundle: as the shell finds it (app_discovery.cc), named by
+# the manifest's "executable" ("bin/settings" → settings, or settings_app).
+built_program() {
+    exec_field="$(sed -n 's/.*"executable"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1/manifest.json" | head -n 1)"
+    base="$(basename "${exec_field:-$(basename "$1" .xapp)}" | tr '[:upper:]' '[:lower:]')"
+    for cand in "${BUILD_DIR}/${base}" "${BUILD_DIR}/${base}_app"; do
+        [ -f "${cand}" ] && [ -x "${cand}" ] && { echo "${cand}"; return 0; }
+    done
+    return 1
+}
 
 for app_dir in "${REPO_ROOT}"/apps/*.xapp; do
     [ -d "${app_dir}" ] || continue
     app_name="$(basename "${app_dir}" .xapp)"
     out_pkg="${OUT_DIR}/${app_name}-${VERSION}.xpkg"
 
+    if ! program="$(built_program "${app_dir}")"; then
+        printf "    %-24s   left out: the build makes no program for it\n" "${app_name}"
+        LEFT_OUT=$((LEFT_OUT + 1))
+        continue
+    fi
+    # A copy of the bundle, with the program just built in place of the committed one.
+    staged="${STAGE}/${app_name}.xapp"
+    mkdir -p "${staged}"
+    (cd "${app_dir}" && tar -cf - --exclude ./bin --exclude ./.git .) | (cd "${staged}" && tar -xf -)
+    exec_field="$(sed -n 's/.*"executable"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${app_dir}/manifest.json" | head -n 1)"
+    exec_field="${exec_field:-bin/$(basename "${program}")}"
+    mkdir -p "${staged}/$(dirname "${exec_field}")"
+    install -m 755 "${program}" "${staged}/${exec_field}"
+
     printf "    %-24s → %s\n" "${app_name}" "$(basename "${out_pkg}")"
-    if "${XPKG}" pack "${app_dir}" "${out_pkg}" >/dev/null 2>&1; then
+    if "${XPKG}" pack "${staged}" "${out_pkg}" >/dev/null 2>&1; then
         PACKED=$((PACKED + 1))
     else
         echo "      ERROR: pack failed for ${app_name}" >&2
@@ -115,7 +143,7 @@ for app_dir in "${REPO_ROOT}"/apps/*.xapp; do
 done
 
 echo ""
-echo "    Packed: ${PACKED}   Failed: ${FAILED}"
+echo "    Packed: ${PACKED}   Failed: ${FAILED}   Left out (not built): ${LEFT_OUT}"
 
 if [ "${FAILED}" -gt 0 ]; then
     echo "Error: ${FAILED} app(s) failed to pack." >&2
