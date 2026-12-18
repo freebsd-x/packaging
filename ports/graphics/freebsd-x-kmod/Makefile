@@ -1,7 +1,7 @@
 PORTNAME=	freebsd-x-kmod
 # The kernel it is built for comes first: a kernel upgrade needs a rebuild,
 # and the version shows it. update.sh sets the commit and its date.
-XDRM_DATE=	202612142328
+XDRM_DATE=	202612161256
 PORTVERSION=	0.1.${OSVERSION}.${XDRM_DATE}
 DISTVERSION=	0.1.${XDRM_DATE}
 CATEGORIES=	graphics
@@ -20,7 +20,7 @@ USES=		kmod uidfix
 USE_GITHUB=	yes
 GH_ACCOUNT=	freebsd-x
 GH_PROJECT=	xdrm
-GH_TAGNAME=	e2f28a803b76
+GH_TAGNAME=	f2c0c0eb9e02
 
 MODULES=	xdrm xdrm_fb xdrm_intel
 PLIST_FILES=	${MODULES:S,^,${KMODDIR}/,:S,$,.ko,}
