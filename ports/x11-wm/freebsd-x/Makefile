@@ -18,6 +18,8 @@ BUILD_DEPENDS=	glslc:graphics/shaderc \
 		vulkan-headers>0:graphics/vulkan-headers \
 		wayland-protocols>=1.15:graphics/wayland-protocols \
 		wayland-scanner:graphics/wayland
+RUN_DEPENDS=	noto-basic>0:x11-fonts/noto-basic \
+		noto-emoji>0:x11-fonts/noto-emoji
 LIB_DEPENDS=	libavcodec.so:multimedia/ffmpeg \
 		libcups.so:print/cups \
 		libcurl.so:ftp/curl \

@@ -10,8 +10,8 @@
 #   -n           show what would be done; change nothing
 #   -u           remove FreeBSD-X (all three packages) and its rc.conf settings
 #
-# Install: pkg add the package (pkg tracks every file, fetches missing
-# dependencies), enable xsessiond and xblued in rc.conf, allow only the
+# Install: pkg add the package (pkg tracks every file; what it
+# needs is installed from FreeBSD's packages first), enable xsessiond and xblued in rc.conf, allow only the
 # installed compositor to use them, and restart them. The services are left
 # alone while a desktop is running (it is using them): stop the desktop and
 # run the printed command.
@@ -105,6 +105,18 @@ done
         run rm -f "$PREFIX/bin/$old" "$PREFIX/etc/rc.d/$old"
     fi
 done
+
+# What they need and this computer hasn't (fonts, libraries): from FreeBSD's packages. pkg
+# add only takes those from the packages' own folder, and refuses without them.
+need=
+for f in "$@"; do
+    for d in $(pkg query -F "$f" '%dn'); do
+        case "$d" in "$NAME"|"$NAME"-*) continue ;; esac
+        installed "$d" || case " $need " in *" $d "*) ;; *) need="$need $d" ;; esac
+    done
+done
+# shellcheck disable=SC2086  # names, one word each
+[ -z "$need" ] || run pkg install -y -A $need
 
 # One pkg add for all of them: it takes a dependency (freebsd-x for -dbg) from
 # the same folder if it is there. -f replaces an installed version, same or not.
