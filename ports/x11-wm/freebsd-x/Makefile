@@ -19,7 +19,8 @@ BUILD_DEPENDS=	glslc:graphics/shaderc \
 		wayland-protocols>=1.15:graphics/wayland-protocols \
 		wayland-scanner:graphics/wayland
 RUN_DEPENDS=	noto-basic>0:x11-fonts/noto-basic \
-		noto-emoji>0:x11-fonts/noto-emoji
+		noto-emoji>0:x11-fonts/noto-emoji \
+		noto-sans-kr>0:x11-fonts/noto-sans-kr
 LIB_DEPENDS=	libavcodec.so:multimedia/ffmpeg \
 		libcups.so:print/cups \
 		libcurl.so:ftp/curl \

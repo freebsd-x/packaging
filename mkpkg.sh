@@ -169,9 +169,9 @@ EOF
         [ -n "$nv" ] || continue
         pkg query '  "%n": { origin: "%o", version: "%v" },' "${nv%-*}"
     done < "$WORK/deppkgs"
-    # Fonts no library asks for: text, and emoji in colour. (Asked of the repository
-    # where this computer hasn't them.)
-    for p in noto-basic noto-emoji; do
+    # Fonts no library asks for: text, emoji in colour, and Korean (with the Hanja),
+    # which noto-basic hasn't. (Asked of the repository where this computer hasn't them.)
+    for p in noto-basic noto-emoji noto-sans-kr; do
         pkg query '  "%n": { origin: "%o", version: "%v" },' "$p" ||
             pkg rquery '  "%n": { origin: "%o", version: "%v" },' "$p" ||
             { echo "mkpkg: no package $p to depend on" >&2; exit 1; }
