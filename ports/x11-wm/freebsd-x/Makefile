@@ -35,14 +35,16 @@ LIB_DEPENDS=	libavcodec.so:multimedia/ffmpeg \
 		libudev.so:devel/libudev-devd \
 		libvulkan.so:graphics/vulkan-loader \
 		libwayland-server.so:graphics/wayland \
+		libwhisper.so:audio/whisper.cpp \
 		libxkbcommon.so:x11/libxkbcommon
 
 USES=		gl jpeg meson pkgconfig python:build ssl
 USE_GL=		egl gbm glesv2
 USE_LDCONFIG=	yes
 
-# No unit tests in the package, and no automagic dependency on gtest.
-MESON_ARGS=	-Dtests=disabled
+# No unit tests in the package, and no automagic dependency on gtest; voice
+# input (whisper.cpp) always, so every package's Assistant can listen.
+MESON_ARGS=	-Dtests=disabled -Dvoice=enabled
 
 # The platform is one meson build over many repos, laid out as the manifest
 # (github.com/freebsd-x/manifest) lays them out; the root meson.build and
