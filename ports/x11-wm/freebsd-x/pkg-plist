@@ -44,6 +44,7 @@ bin/xcrash-collect
 bin/xarchive
 bin/xfetch
 bin/xlogin
+bin/xmtp
 bin/xpkg
 bin/xrecord
 bin/xsessiond

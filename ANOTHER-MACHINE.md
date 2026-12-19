@@ -44,6 +44,10 @@ fails.
 7. An external monitor: plugging it in shows the desktop on it.
 8. Ctrl+Alt+F1 to a console and Ctrl+Alt+F9 back.
 9. Bluetooth (Settings), if the machine has it.
+10. A phone or camera on USB: a notice says it's connected. On an Android
+    phone, unlock it and choose File transfer, then press Open: Files shows
+    its storage. Copy a photo off it, copy a file onto it, then Eject. (Nothing
+    to install: FreeBSD-X talks to it itself.) Note the make and model.
 
 ## Bring back
 
