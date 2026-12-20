@@ -43,7 +43,9 @@ bin/xblued
 bin/xcrash-collect
 bin/xarchive
 bin/xfetch
+bin/xlogd
 bin/xlogin
+bin/xlogs
 bin/xmtp
 bin/xpkg
 bin/xrecord
