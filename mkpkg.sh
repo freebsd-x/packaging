@@ -73,6 +73,10 @@ install -d -m 755 "$P/etc/rc.d"
 for svc in xsessiond xblued; do
     install -m 755 "$ROOT/core/xserver/rc.d/$svc" "$P/etc/rc.d/$svc"
 done
+# The system log: the desktop's events and xsessiond, in /var/log/freebsdx.log.
+install -d -m 755 "$P/etc/syslog.d" "$P/etc/newsyslog.conf.d"
+install -m 644 "$ROOT/core/xserver/syslog/freebsdx.conf" "$P/etc/syslog.d/freebsdx.conf"
+install -m 644 "$ROOT/core/xserver/syslog/newsyslog-freebsdx.conf" "$P/etc/newsyslog.conf.d/freebsdx.conf"
 # xblued keeps its pairings here (root only).
 install -d -m 700 "$STAGE/var/db/xblued"
 
@@ -177,6 +181,17 @@ EOF
             { echo "mkpkg: no package $p to depend on" >&2; exit 1; }
     done
     cat <<EOF
+}
+scripts: {
+  post-install: <<EOS
+# The system log's file (syslogd writes only to one that's there), then syslogd
+# reads its new rule.
+[ -e /var/log/freebsdx.log ] || install -m 640 -o root -g wheel /dev/null /var/log/freebsdx.log
+service syslogd status >/dev/null 2>&1 && service syslogd reload >/dev/null 2>&1 || true
+EOS
+  post-deinstall: <<EOS
+service syslogd status >/dev/null 2>&1 && service syslogd reload >/dev/null 2>&1 || true
+EOS
 }
 messages: [ { message: <<EOM
 FreeBSD-X is installed. To use it as the desktop:

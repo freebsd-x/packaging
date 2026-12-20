@@ -105,6 +105,12 @@ post-install:
 		${STAGEDIR}${PREFIX}/etc/rc.d/${svc}
 .endfor
 	@${MKDIR} ${STAGEDIR}/var/db/xblued
+	# The system log: the desktop's events and xsessiond, in /var/log/freebsdx.log.
+	@${MKDIR} ${STAGEDIR}${PREFIX}/etc/syslog.d ${STAGEDIR}${PREFIX}/etc/newsyslog.conf.d
+	${INSTALL_DATA} ${WRKSRC}/core/xserver/syslog/freebsdx.conf \
+		${STAGEDIR}${PREFIX}/etc/syslog.d/freebsdx.conf
+	${INSTALL_DATA} ${WRKSRC}/core/xserver/syslog/newsyslog-freebsdx.conf \
+		${STAGEDIR}${PREFIX}/etc/newsyslog.conf.d/freebsdx.conf
 	# Test tools, not part of the desktop.
 	${RM} ${STAGEDIR}${PREFIX}/bin/freebsdx-*-smoke
 

@@ -8,6 +8,12 @@ To use FreeBSD-X as the desktop:
   service xsessiond start
   fbx-startx            (as your user, on a console)
 
+The desktop's events and xsessiond go to /var/log/freebsdx.log (root and
+wheel can read it; xlog --system shows it):
+
+  install -m 640 -o root -g wheel /dev/null /var/log/freebsdx.log
+  service syslogd reload
+
 Optional, for Bluetooth:
 
   sysrc xblued_enable=YES xblued_compositor=%%PREFIX%%/bin/freebsdx

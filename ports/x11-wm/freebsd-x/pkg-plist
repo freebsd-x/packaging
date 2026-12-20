@@ -43,9 +43,9 @@ bin/xblued
 bin/xcrash-collect
 bin/xarchive
 bin/xfetch
+bin/xlog
 bin/xlogd
 bin/xlogin
-bin/xlogs
 bin/xmtp
 bin/xpkg
 bin/xrecord
@@ -53,8 +53,10 @@ bin/xsessiond
 bin/xshell
 bin/xwayland-bridge
 bin/xwebview
+etc/newsyslog.conf.d/freebsdx.conf
 etc/rc.d/xblued
 etc/rc.d/xsessiond
+etc/syslog.d/freebsdx.conf
 include/freebsdx/shared/logger.h
 include/freebsdx/shared/protocol.h
 include/freebsdx/shared/protocol/app_settings.h
