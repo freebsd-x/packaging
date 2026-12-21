@@ -12,8 +12,8 @@ bin/diskmanager
 bin/fbx-hwreport
 bin/fbx-open
 bin/fbx-restartx
-bin/fbx-screenshot
-bin/fbx-session
+bin/xscreenshot
+bin/xsession
 bin/fbx-startx
 bin/fbx-stopx
 bin/files
