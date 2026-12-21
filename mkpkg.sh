@@ -188,6 +188,18 @@ scripts: {
 # reads its new rule.
 [ -e /var/log/freebsdx.log ] || install -m 640 -o root -g wheel /dev/null /var/log/freebsdx.log
 service syslogd status >/dev/null 2>&1 && service syslogd reload >/dev/null 2>&1 || true
+# The sign-in screen's own account (xsessiond_desktop="YES"): no password, no
+# shell, a system uid (under 1000, so it's never listed as a person), its folder;
+# in video (the GPU's nodes are root:video).
+if ! pw usershow xgreeter >/dev/null 2>&1; then
+    for id in \$(jot 100 900); do
+        pw usershow -u \$id >/dev/null 2>&1 || pw groupshow -g \$id >/dev/null 2>&1 || break
+    done
+    pw groupadd -n xgreeter -g \$id >/dev/null 2>&1 &&
+    pw useradd -n xgreeter -u \$id -g xgreeter -G video -c "FreeBSD-X sign-in screen" \
+        -d /var/db/xgreeter -s /usr/sbin/nologin -w no >/dev/null 2>&1
+fi
+pw usershow xgreeter >/dev/null 2>&1 && install -d -o xgreeter -g xgreeter -m 700 /var/db/xgreeter
 EOS
   post-deinstall: <<EOS
 service syslogd status >/dev/null 2>&1 && service syslogd reload >/dev/null 2>&1 || true
