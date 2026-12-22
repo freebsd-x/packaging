@@ -4,7 +4,7 @@
 # Run as your own user, not root: it only reads the build and writes the
 # package. Install the result with install.sh (as root).
 #
-#   packaging/mkpkg.sh [-C builddir] [-o outdir] [-V version] [-g] [-n]
+#   packaging/mkpkg.sh [-C builddir] [-o outdir] [-V version] [-g] [-n] [-S]
 #
 #   -C builddir  meson build folder to package        (default: out)
 #   -o outdir    where the .pkg goes                  (default: packaging/dist)
@@ -13,6 +13,16 @@
 #   -g           also make freebsd-x-dbg-<version>.pkg: the debug info, in
 #                /usr/local/lib/debug where lldb and gdb look for it
 #   -n           don't run ninja first; package the build as it is
+#   -S           package even if the sources aren't what's pushed (a test
+#                package: say so to whoever installs it)
+#
+# What isn't built (the rc.d scripts, the system log's settings) is taken
+# from the build folder's own source tree, never from beside this script:
+# a second checkout behind main once put an old rc.d/xsessiond in a package
+# and the sign-in screen didn't come up. And before anything is staged, every
+# repo of that tree must be exactly what's on GitHub's main (fetched first):
+# nothing behind, nothing unpushed, no changes not committed; and the build
+# must be up to date with it.
 #
 # Steps: ninja → meson install into a staging folder → add the rc.d scripts →
 # drop test-only binaries → work out the runtime packages the binaries link
@@ -31,14 +41,16 @@ OUTDIR="$HERE/dist"
 VERSION=""
 NOBUILD=0
 DEBUGPKG=0
+STALE_OK=0
 
-while getopts C:o:V:gn opt; do
+while getopts C:o:V:gnS opt; do
     case $opt in
         C) BUILD="$(cd "$OPTARG" && pwd)" ;;
         o) OUTDIR="$OPTARG" ;;
         V) VERSION="$OPTARG" ;;
         g) DEBUGPKG=1 ;;
         n) NOBUILD=1 ;;
+        S) STALE_OK=1 ;;
         *) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 2 ;;
     esac
 done
@@ -47,6 +59,44 @@ die() { echo "mkpkg: $*" >&2; exit 1; }
 
 [ "$(id -u)" -ne 0 ] || die "run as your user, not root (install.sh is the root part)"
 [ -f "$BUILD/build.ninja" ] || die "$BUILD is not a meson build folder"
+
+# The tree the build was made from: what isn't built comes from here too.
+SRC=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["directories"]["source"])' \
+      "$BUILD/meson-info/meson-info.json") || die "can't tell $BUILD's source folder"
+[ -d "$SRC/core/xserver/rc.d" ] || die "$SRC has no core/xserver/rc.d"
+
+# ── Every repo of it as it is on main ─────────────────────────────────────────
+echo "=> checking the sources in $SRC are main's"
+repos=$(cd "$SRC" && find . -maxdepth 3 -name .git -not -path './subprojects/*' -not -path './.repo/*' | sed 's|^\./||; s|/\.git$||' | sort)
+[ -n "$repos" ] || die "no git repos in $SRC"
+# (fetched side by side: some forty repos one after another take a minute)
+fetch_fail=$(echo "$repos" | xargs -P 8 -I{} sh -c 'git -C "$1/$2" fetch -q origin main 2>/dev/null || echo "$2"' _ "$SRC" {})
+problems=""
+for r in $repos; do
+    g="git -C $SRC/$r"
+    case " $fetch_fail " in *" $r "*) problems="$problems
+   $r: couldn't fetch from GitHub"; continue ;; esac
+    behind=$($g rev-list --count HEAD..FETCH_HEAD 2>/dev/null || echo "?")
+    ahead=$($g rev-list --count FETCH_HEAD..HEAD 2>/dev/null || echo "?")
+    dirty=$($g status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' ')
+    [ "$behind" = 0 ] || problems="$problems
+   $r: $behind commit(s) behind main"
+    [ "$ahead" = 0 ] || problems="$problems
+   $r: $ahead commit(s) not pushed"
+    [ "$dirty" = 0 ] || problems="$problems
+   $r: $dirty file(s) changed and not committed"
+done
+if [ -n "$problems" ]; then
+    echo "mkpkg: the sources aren't main's:$problems" >&2
+    [ "$STALE_OK" -eq 1 ] || die "pull, push or commit first (or -S for a test package)"
+    echo "mkpkg: -S: packaging them anyway" >&2
+fi
+echo "   $(echo "$repos" | wc -l | tr -d ' ') repos at main"
+
+if [ "$NOBUILD" -eq 1 ] && ! ninja -C "$BUILD" -n 2>/dev/null | grep -q '^ninja: no work to do'; then
+    [ "$STALE_OK" -eq 1 ] || die "$BUILD is older than its sources: build it (or leave out -n)"
+    echo "mkpkg: -S: the build is older than its sources" >&2
+fi
 
 if [ -z "$VERSION" ]; then
     base=$(meson introspect "$BUILD" --projectinfo |
@@ -71,12 +121,12 @@ meson install --no-rebuild --quiet -C "$BUILD" --destdir "$STAGE"
 # left out: it still starts the old xserver binary.
 install -d -m 755 "$P/etc/rc.d"
 for svc in xsessiond xblued; do
-    install -m 755 "$ROOT/core/xserver/rc.d/$svc" "$P/etc/rc.d/$svc"
+    install -m 755 "$SRC/core/xserver/rc.d/$svc" "$P/etc/rc.d/$svc"
 done
 # The system log: the desktop's events and xsessiond, in /var/log/freebsdx.log.
 install -d -m 755 "$P/etc/syslog.d" "$P/etc/newsyslog.conf.d"
-install -m 644 "$ROOT/core/xserver/syslog/freebsdx.conf" "$P/etc/syslog.d/freebsdx.conf"
-install -m 644 "$ROOT/core/xserver/syslog/newsyslog-freebsdx.conf" "$P/etc/newsyslog.conf.d/freebsdx.conf"
+install -m 644 "$SRC/core/xserver/syslog/freebsdx.conf" "$P/etc/syslog.d/freebsdx.conf"
+install -m 644 "$SRC/core/xserver/syslog/newsyslog-freebsdx.conf" "$P/etc/newsyslog.conf.d/freebsdx.conf"
 # xblued keeps its pairings here (root only).
 install -d -m 700 "$STAGE/var/db/xblued"
 
