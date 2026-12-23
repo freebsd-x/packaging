@@ -8,8 +8,9 @@ MAINTAINER=	freebsd-x@users.noreply.github.com
 COMMENT=	Desktop for FreeBSD: compositor, shell, toolkit and apps
 WWW=		https://github.com/freebsd-x
 
-LICENSE=	MIT
-LICENSE_FILE=	${WRKSRC}/build/LICENSE
+LICENSE=	MIT OFL11
+LICENSE_COMB=	multi
+LICENSE_FILE_MIT=	${WRKSRC}/build/LICENSE
 
 ONLY_FOR_ARCHS=	amd64
 ONLY_FOR_ARCHS_REASON=	the compositor and xdrm are only developed and tested on amd64
