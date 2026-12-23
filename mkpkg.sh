@@ -250,6 +250,10 @@ if ! pw usershow xgreeter >/dev/null 2>&1; then
         -d /var/db/xgreeter -s /usr/sbin/nologin -w no >/dev/null 2>&1
 fi
 pw usershow xgreeter >/dev/null 2>&1 && install -d -o xgreeter -g xgreeter -m 700 /var/db/xgreeter
+# The system's font cache, up to date: where it isn't, each account's first
+# start (a new person's, the sign-in screen's) reads every font folder itself,
+# about 1.5 s more before the taskbar is drawn.
+fc-cache -s >/dev/null 2>&1 || true
 EOS
   post-deinstall: <<EOS
 service syslogd status >/dev/null 2>&1 && service syslogd reload >/dev/null 2>&1 || true
