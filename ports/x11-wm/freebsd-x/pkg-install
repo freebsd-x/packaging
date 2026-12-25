@@ -2,23 +2,30 @@
 # After installing, as root: the port runs this file, and mkpkg.sh puts what follows
 # the next line in its own package, so both do the same.
 [ "$2" = POST-INSTALL ] || exit 0
+# Installing onto another disk (pkg --rootdir, as the installer does), this still runs in
+# the system that's running: everything below is done to the disk installed to.
+D="${PKG_ROOTDIR%/}"
+PW="pw"
+[ -z "$D" ] || PW="pw -R $D"
 # The system log's file (syslogd writes only to one that's there), then syslogd
 # reads its new rule.
-[ -e /var/log/freebsdx.log ] || install -m 640 -o root -g wheel /dev/null /var/log/freebsdx.log
-service syslogd status >/dev/null 2>&1 && service syslogd reload >/dev/null 2>&1 || true
+[ -e "$D/var/log/freebsdx.log" ] || install -m 640 -o 0 -g 0 /dev/null "$D/var/log/freebsdx.log"
+[ -n "$D" ] || { service syslogd status >/dev/null 2>&1 && service syslogd reload >/dev/null 2>&1 || true; }
 # The sign-in screen's own account (xsessiond_desktop="YES"): no password, no
 # shell, a system uid (under 1000, so it's never listed as a person), its folder;
 # in video (the GPU's nodes are root:video).
-if ! pw usershow xgreeter >/dev/null 2>&1; then
+if ! $PW usershow xgreeter >/dev/null 2>&1; then
     for id in $(jot 100 900); do
-        pw usershow -u $id >/dev/null 2>&1 || pw groupshow -g $id >/dev/null 2>&1 || break
+        $PW usershow -u $id >/dev/null 2>&1 || $PW groupshow -g $id >/dev/null 2>&1 || break
     done
-    pw groupadd -n xgreeter -g $id >/dev/null 2>&1 &&
-    pw useradd -n xgreeter -u $id -g xgreeter -G video -c "FreeBSD-X sign-in screen" \
+    $PW groupadd -n xgreeter -g $id >/dev/null 2>&1 &&
+    $PW useradd -n xgreeter -u $id -g xgreeter -G video -c "FreeBSD-X sign-in screen" \
         -d /var/db/xgreeter -s /usr/sbin/nologin -w no >/dev/null 2>&1
 fi
-pw usershow xgreeter >/dev/null 2>&1 && install -d -o xgreeter -g xgreeter -m 700 /var/db/xgreeter
+# (By number: on another disk the name may be somebody else here, or nobody.)
+id=$($PW usershow xgreeter 2>/dev/null | cut -d: -f3)
+[ -z "$id" ] || install -d -o "$id" -g "$id" -m 700 "$D/var/db/xgreeter"
 # The system's font cache, up to date: where it isn't, each account's first
 # start (a new person's, the sign-in screen's) reads every font folder itself,
 # about 1.5 s more before the taskbar is drawn.
-fc-cache -s >/dev/null 2>&1 || true
+fc-cache -s ${D:+-y "$D"} >/dev/null 2>&1 || true
