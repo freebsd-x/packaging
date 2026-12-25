@@ -264,6 +264,15 @@ if test_disk; then
         printf 'boot_multicons="YES"\nconsole="efi,comconsole"\nautoboot_delay="1"\n' >> /tmp/t/boot/loader.conf
         sed -i '' '/^ttyu0/s/onifconsole/off/' /tmp/t/etc/ttys
         umount /tmp/t; zpool export zroot && say "install ok" || say "install FAIL (export)"
+        # The same for the recovery partition it made.
+        if mount /dev/gpt/fbx-recovery /tmp/t; then
+            cp /etc/rc.local.recovery /tmp/t/etc/rc.local && chmod 755 /tmp/t/etc/rc.local
+            printf 'boot_multicons="YES"\nconsole="efi,comconsole"\nautoboot_delay="1"\n' >> /tmp/t/boot/loader.conf
+            sed -i '' '/^ttyu0/s/onifconsole/off/' /tmp/t/etc/ttys
+            say "recovery $(df -h /tmp/t | tail -1)"
+            [ -e /tmp/t/etc/freebsdx-recovery ] && [ ! -e /tmp/t/etc/freebsdx-live ] || say "FAIL recovery's marks"
+            umount /tmp/t
+        else say "FAIL no recovery partition"; fi
     else say "install FAIL (rc $rc)"; fi
     sleep 3; poweroff; exit
 fi
@@ -286,6 +295,37 @@ for f in /home/live/.local/state/freebsdx/freebsdx.log /var/db/xgreeter/.local/s
 echo "==== messages"; grep -iE 'error|fail|not found|signal' /var/log/messages | tail -30
 say end; sleep 5; poweroff ) &
 EOF
+    file etc/rc.local.recovery 755 <<'EOF'
+#!/bin/sh
+# For test-installer.sh only, put in by the test: Recovery, come up by itself after two starts
+# that failed (made up), repairs the installed system with the helper its app uses.
+( exec > /dev/ttyu0 2>&1 < /dev/null
+say() { echo; echo "LIVE: $*"; }
+wait_for() { i=0; while ! pgrep -u "$1" -x "$2" > /dev/null && [ $i -lt 90 ]; do sleep 1; i=$((i + 1)); done; pgrep -u "$1" -x "$2" > /dev/null; }
+X=/usr/local/libexec/xrecoverd
+run() { rc=0; $X run || rc=$?; echo "-- rc $rc"; cat /var/run/freebsdx-recovery; [ $rc -eq 0 ] && say "$1 ok" || say "FAIL $1"; }
+say up in recovery
+[ "$(ls /dev/dri | grep -c '^card')" = 1 ] || say "FAIL not one display: $(ls /dev/dri | tr '\n' ' ')"
+mount | grep -q "gpt/fbx-recovery on / " || say "FAIL not from its own partition: $(mount | head -1)"
+wait_for live xshell && say "desktop ok (${i}s)" || say "FAIL desktop"
+wait_for live recovery && say "its app opened" || say "FAIL its app did not open"
+sleep 15; say "wait: recovery"; sleep 8
+$X look; echo "-- rc $?"; cat /var/run/freebsdx-recovery.list
+grep -q "^admin.sam.Sam Lee" /var/run/freebsdx-recovery.list && say "look ok" || say "FAIL look"
+echo what=check | $X run && say "FAIL it repairs with no password"
+printf 'sam\nnot this' | $X unlock && say "FAIL it takes a wrong password"
+printf 'sam\ntrythis' | $X unlock && say "unlock ok" || say "FAIL unlock"
+cat /var/run/freebsdx-recovery.list
+echo what=check | run check
+printf 'what=goback\nenv=before-try\n' | run goback
+printf 'what=password\nlogin=sam\npassword_hash=%s\n' "$(openssl passwd -6 trythat)" | run password
+zpool list 2>&1 | grep zroot && say "FAIL the disk was not let go of"
+mount | grep fbx-system && say "FAIL the system is still mounted"
+awk -F: '($1 == "root" || $1 == "live") && $2 !~ /^\*/ { exit 1 }' /etc/master.passwd || say "FAIL a known password works here"
+cat /var/log/freebsdx-recovery.log
+echo "==== freebsdx.log"; tail -40 /var/log/freebsdx.log
+say end; sleep 5; poweroff ) &
+EOF
     file etc/rc.local.installed 755 <<'EOF'
 #!/bin/sh
 # For test-installer.sh only, put in by the test: how the installed system starts.
@@ -295,6 +335,8 @@ wait_for() { i=0; while ! pgrep -u "$1" -x "$2" > /dev/null && [ $i -lt 90 ]; do
 say up
 say "clock $(date +%s)"
 [ -e /etc/wall_cmos_clock ] || say "FAIL the clock is not taken as local time, after Windows"
+# (The first start: afterwards the boot menu is told that two failed. The second: after Recovery.)
+again=; [ -e /var/db/fbx-try-again ] && again=1
 wait_for xgreeter freebsdx && say "sign-in screen ok (${i}s)" || say "FAIL sign-in screen"
 grep -q "without a password" /var/log/freebsdx.log && say "FAIL somebody was signed in unasked"
 sleep 12; say "wait: sign-in"; sleep 5
@@ -308,12 +350,29 @@ id sam | grep wheel | grep -q video || say "FAIL sam's groups: $(id sam)"
 awk -F: '$1 == "root" && $2 !~ /^\*/ { exit 1 }' /etc/master.passwd || say "FAIL root can sign in"
 awk -F: '$2 == "" { bad = 1 } END { exit bad }' /etc/master.passwd || say "FAIL an account with no password"
 [ ! -e /etc/freebsdx-live ] || say "FAIL it thinks it is the stick"
+# (Neither the installer nor, at the fourth start, Recovery leaves what lets "live" in unasked.)
+for m in live recovery; do
+    [ ! -e /etc/freebsdx-$m ] && [ ! -L /etc/freebsdx-$m ] || say "FAIL /etc/freebsdx-$m on the installed system"
+done
+/usr/local/libexec/xrecoverd look && say "FAIL it would repair itself from here"
 /usr/local/libexec/xinstalld run < /dev/null && say "FAIL it would install here"
+[ "$(ls /dev/dri | grep -c '^card')" = 1 ] || say "FAIL not one display: $(ls /dev/dri | tr '\n' ' ')"
+grep '^kld_list="xdrm xdrm_fb"' /etc/rc.conf || say "FAIL the driver for this display: $(grep kld_list /etc/rc.conf)"
+[ -f /boot/firmware/rtw88/rtw8723d_fw.bin ] || say "FAIL no Wi-Fi firmware"
 mount | grep -q /boot/efi || say "FAIL no /boot/efi"
 swapinfo | grep -q nda || say "FAIL no swap"
 pkg check -d -a -q || say "FAIL packages missing"
 say "packages $(pkg info -q | wc -l | tr -d ' '), $(zpool list -H -o size,alloc,health zroot | tr '\t' ' ')"
 zfs list; cat /etc/fstab /etc/rc.conf; cat /usr/local/etc/freebsdx/first-start
+zpool status zroot; bectl list
+kenv freebsdx_starts || say "FAIL the boot menu does not count"
+if [ -n "$again" ]; then
+    bectl list -H | awk '$1 == "before-try" && $2 ~ /N/ { ok = 1 } END { exit !ok }' && say "went back ok" || say "FAIL it did not go back"
+else
+    bectl create before-try && touch /var/db/fbx-try-again && bectl mount before-try /mnt > /dev/null &&
+        touch /mnt/var/db/fbx-try-again && bectl umount before-try || say "FAIL a version to go back to"
+    zfsbootcfg -n freebsd:nvstore -k freebsdx_starts -v 2 || say "FAIL the count"
+fi
 echo "==== freebsdx.log"; tail -60 /var/log/freebsdx.log
 echo "==== messages"; grep -iE 'error|fail|not found|signal' /var/log/messages | tail -30
 say end; sleep 5; poweroff ) &

@@ -2,7 +2,9 @@
 # packaging/test-installer.sh — a whole installation in a virtual machine (root: bhyve):
 # start from a live image, put FreeBSD-X on an empty made-up disk with the installer's
 # root helper (xinstalld; its pages have their own test, e2e `installer`), take the stick
-# away, start from the disk, and sign in. No network, no disk of this computer's.
+# away, start from the disk, and sign in. Then two starts that failed are made up: Recovery
+# must come by itself, and the system it repaired start again, an earlier version of it, with
+# the password it set. No network, no disk of this computer's.
 #   sudo sh packaging/test-installer.sh image outdir
 # The image must be made with make-live.sh -T. Such an image installs by itself only in
 # bhyve, and only onto the disk made here: 20 GB, with the serial number below.
@@ -76,4 +78,24 @@ snap 3-signed-in
 wait_for end 60 || snap 4-late
 off 60
 tell
-if grep -q "LIVE: desktop ok" "$LOG" && ! grep -q "LIVE: FAIL" "$LOG"; then say PASS; else say FAIL; exit 1; fi
+grep -q "LIVE: desktop ok" "$LOG" || { say FAIL; exit 1; }
+
+say "=> Recovery, by itself"
+start serial-3.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
+wait_for "wait: recovery" 200 || say "no word that Recovery is up"
+snap 4-recovery
+wait_for end 300 || snap 4-late
+off 60
+tell
+grep -q "LIVE: password ok" "$LOG" || { say FAIL; exit 1; }
+
+say "=> the repaired system"
+start serial-4.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
+wait_for "wait: sign-in" 200 || say "no word that the sign-in screen is up"
+python3 "$HERE/test-live-type.py" $VNC trythat 2>> "$OUT/snap.err"
+wait_for "wait: signed-in" 90 || say "no word that somebody signed in"
+snap 5-repaired
+wait_for end 60 || snap 5-late
+off 60
+tell
+if grep -q "LIVE: went back ok" "$LOG" && grep -q "LIVE: desktop ok" "$LOG" && ! grep -q "LIVE: FAIL" "$OUT"/serial-?.log; then say PASS; else say FAIL; exit 1; fi
