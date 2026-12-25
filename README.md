@@ -14,8 +14,6 @@ release bundles and boot images. Developer and test tools live in
 | `make-live.sh` | you   | Builds a USB stick image that starts FreeBSD-X, nothing installed |
 | `mkrelease.sh` | you   | Makes a release's files (signed package repository, compressed image); publishes nothing |
 | `test-live.sh` | root  | Starts such an image in a virtual machine and signs in |
-| `make-iso.sh` | root   | Old (FreeBSD 15.0): builds a bootable ISO; `make-live.sh` replaces it |
-| `make-usb.sh` | root   | Old: builds a USB image from the ISO's staged root |
 | `ports/`      | —      | The FreeBSD ports: `x11-wm/freebsd-x`, `graphics/freebsd-x-kmod`; `ports/update.sh` pins them |
 
 Trying it on a machine other than the development laptop:
