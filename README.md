@@ -139,13 +139,14 @@ sudo dd if=/new/folder/FreeBSD-X-live.img of=/dev/daX bs=1m conv=sync   # erases
 ```
 
 It starts FreeBSD-X from the stick, on a computer with UEFI, and installs
-nothing. Sign in as `live`, password `live`. It draws without the graphics
+nothing. The desktop starts by itself, as `live`
+(password `live`, should anything ask). It draws without the graphics
 chip, so it is slower than an installed desktop. The base system comes from
 FreeBSD's installer image, everything else from `dist/` and pkg's cache.
 
 To test it: make the image with `-T`, then
 `sudo sh packaging/test-live.sh image.img /new/results`. That starts it in a
-virtual machine, signs in, and keeps pictures and logs.
+virtual machine, signs out and in, and keeps pictures and logs.
 
 ## Ports
 

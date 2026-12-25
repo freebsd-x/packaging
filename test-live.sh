@@ -1,6 +1,7 @@
 #!/bin/sh
 # packaging/test-live.sh — start a live image in a virtual machine (root:
-# bhyve), sign in, and see whether the desktop comes up. The image must be
+# bhyve), and see whether the desktop comes up by itself, and again after
+# signing out and in. The image must be
 # made with make-live.sh -T; a copy of it is used, 2 GB bigger, as a real
 # stick is. No network, no disk of this computer's. About 4 minutes.
 #   sudo sh packaging/test-live.sh image outdir
@@ -37,11 +38,12 @@ wait_for() {	# marker, seconds
 }
 # Pictures and the password whether the guest says anything or not.
 wait_for up 120 || say "nothing heard from it yet"
-wait_for "wait: sign-in" 60 || say "no word that the sign-in screen is up"
-snap 1-sign-in
+wait_for "wait: desktop" 90 || say "no word that the desktop is up"
+snap 1-desktop
+wait_for "wait: sign-in" 100 || say "no word that the sign-in screen is up"
+snap 2-sign-in
 python3 "$HERE/test-live-type.py" $VNC live 2>> "$OUT/snap.err"
-sleep 4; snap 2-signed-in
-sleep 12; snap 3-desktop
+sleep 12; snap 3-signed-in
 wait_for end 100 || snap 4-late
 i=0; while kill -0 $VM 2>/dev/null && [ $i -lt 40 ]; do sleep 1; i=$((i + 1)); done
 grep 'LIVE:' "$OUT/serial.log" | tr -d '\r' | tee -a "$OUT/result.log"

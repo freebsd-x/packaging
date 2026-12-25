@@ -12,7 +12,7 @@
 #       later: the base system is taken from the packages on it)
 #   -p  the desktop (default: the newest freebsd-x-*.pkg in packaging/dist)
 #   -k  the xdrm driver (default: the newest freebsd-x-kmod-*.pkg there)
-#   -w  where to work, about 6 GB; it must be new or empty
+#   -w  where to work, about 9 GB; it must be new or empty
 #   -o  the image (default: FreeBSD-X-live.img in the work folder)
 #   -T  for the virtual machine test: also talks on the serial port
 #
@@ -22,7 +22,8 @@
 # Write it to a stick, as root (everything on the stick is lost):
 #   dd if=FreeBSD-X-live.img of=/dev/daX bs=1m conv=sync status=progress
 #
-# The stick signs in as "live", password "live". It draws without the graphics
+# The stick starts to the desktop of "live", with no sign-in (the password, for
+# the sign-in screen and sudo-like questions, is "live"). It draws without the graphics
 # chip (xdrm_fb), so it works on any computer that starts with UEFI, slowly.
 
 set -eu
@@ -40,7 +41,7 @@ done
 [ "$(id -u)" -ne 0 ] || die "run it as your own user; it needs no root"
 [ -n "$STICK" ] || usage
 [ -r "$STICK" ] || die "cannot read $STICK"
-[ -n "$WORK" ] || die "give a work folder (-w), about 6 GB"
+[ -n "$WORK" ] || die "give a work folder (-w), about 9 GB"
 newest() { ls -t "$HERE"/dist/$1 2>/dev/null | head -1; }
 [ -n "$PKG" ] || PKG=$(newest 'freebsd-x-[0-9]*.pkg')
 [ -n "$KMOD" ] || KMOD=$(newest 'freebsd-x-kmod-*.pkg')
@@ -81,10 +82,10 @@ inroot() {
 }
 say "FreeBSD $release"
 inroot update || die "its packages cannot be read (see $LOG)"
-# The last three have libraries the desktop's packages use (curl's; gcc's, which
-# openblas brings, are 32-bit).
+# The kerberos, execinfo and lib32 ones have libraries the desktop's packages use (curl's;
+# gcc's, which openblas brings, are 32-bit). pkg is for the installer.
 BASE="FreeBSD-set-minimal FreeBSD-kernel-generic FreeBSD-bluetooth FreeBSD-sound FreeBSD-devmatch
-    FreeBSD-kerberos-lib FreeBSD-libexecinfo FreeBSD-clibs-lib32"
+    FreeBSD-kerberos-lib FreeBSD-libexecinfo FreeBSD-clibs-lib32 FreeBSD-firmware-iwm pkg"
 # shellcheck disable=SC2086  # names, one word each
 inroot install $BASE || die "FreeBSD could not be installed (see $LOG)"
 
@@ -108,6 +109,33 @@ ln -s "$(realpath "$PKG")" "$(realpath "$KMOD")" "$WORK/pkgs/"
 inroot add "$WORK/pkgs/$(pkg query %n-%v mesa-dri).pkg" "$WORK/pkgs/$(basename "$PKG")" || die "the desktop could not be installed (see $LOG)"
 inroot add "$WORK/pkgs/$(basename "$KMOD")" || die "the driver could not be installed (see $LOG)"
 
+# ── What the installer installs ───────────────────────────────────────────────
+# A package repository on the stick, so installing needs no internet: these and what they
+# need. The names are the installer's (core/xserver's install_plan.h).
+say "the packages to install"
+INSTALLS="FreeBSD-set-base FreeBSD-kernel-generic pkg freebsd-x freebsd-x-kmod"
+STICK_DIR=/usr/local/share/freebsdx-live
+POOL=$ROOT$STICK_DIR/packages
+mkdir -p "$ROOT$STICK_DIR/repos" "$WORK/none" "$WORK/check"
+collect() { pkg -r "$WORK/none" -o REPOS_DIR="$WORK/repos" -o INSTALL_AS_USER=true -o ASSUME_ALWAYS_YES=yes "$@" >> "$LOG" 2>&1; }
+collect update && collect fetch -d -o "$POOL" FreeBSD-set-base FreeBSD-kernel-generic pkg ||
+    die "FreeBSD's packages could not be collected (see $LOG)"
+cp -L "$WORK"/pkgs/*.pkg "$POOL/"
+chmod 644 "$POOL"/*.pkg
+pkg repo "$POOL" >> "$LOG" 2>&1 || die "no catalogue of them could be made (see $LOG)"
+echo "stick: { url: \"file://$STICK_DIR/packages\", enabled: yes }" > "$ROOT$STICK_DIR/repos/stick.conf"
+# Is everything there? An installation is worked out from these alone, and not done.
+echo "stick: { url: \"file://$POOL\", enabled: yes }" > "$WORK/check/stick.conf"
+mkdir "$WORK/empty"
+fromstick() { pkg --rootdir "$WORK/empty" --repo-conf-dir "$WORK/check" -o IGNORE_OSVERSION=yes -o INSTALL_AS_USER=true "$@" >> "$LOG" 2>&1; }
+fromstick update -f || die "the catalogue cannot be read (see $LOG)"
+# (A query first, which makes the empty system's package database: without one, or without
+# -y when there's no terminal, -n says nothing at all. It says 1 when there's something to do.)
+fromstick rquery %n freebsd-x || die "the desktop is not in the catalogue (see $LOG)"
+# shellcheck disable=SC2086  # names, one word each
+fromstick install -U -n -y $INSTALLS || true
+tail -20 "$LOG" | grep -q "^Number of packages to be installed: " || die "something to install is missing (see $LOG)"
+
 # ── What makes it a live system ───────────────────────────────────────────────
 # add type path owner group mode: for the list; the file or folder is there.
 add() { echo "./$2 type=$1 uname=$3 gname=$4 mode=$5" >> "$META"; }
@@ -129,6 +157,7 @@ growfs_enable="YES"
 xsessiond_enable="YES"
 xsessiond_desktop="YES"
 xsessiond_compositor="/usr/local/bin/freebsdx"
+xsessiond_autologin="live"
 sendmail_enable="NONE"
 EOF
 serial=
@@ -140,18 +169,29 @@ vfs.root.mountfrom="ufs:/dev/ufs/FBXLIVE"
 $serial
 EOF
 file firstboot < /dev/null
+# This is the live stick: without it xsessiond signs nobody in unasked, and installs nothing.
+file etc/freebsdx-live < /dev/null
 
-# As the desktop package's own script does; it can't run in a folder.
-for id in $(jot 100 900); do
-    awk -F: -v id="$id" '$3 == id { exit 1 }' "$ROOT/etc/master.passwd" "$ROOT/etc/group" && break
-done
-pw -R "$ROOT" groupadd -n xgreeter -g "$id"
-pw -R "$ROOT" useradd -n xgreeter -u "$id" -g xgreeter -G video -c "FreeBSD-X sign-in screen" \
-    -d /var/db/xgreeter -s /usr/sbin/nologin -w no
+# The desktop package's own script makes this account (it follows pkg's --rootdir); an older
+# package's did not, so then here, the same way.
+if ! pw -R "$ROOT" usershow xgreeter > /dev/null 2>&1; then
+    for id in $(jot 100 900); do
+        awk -F: -v id="$id" '$3 == id { exit 1 }' "$ROOT/etc/master.passwd" "$ROOT/etc/group" && break
+    done
+    pw -R "$ROOT" groupadd -n xgreeter -g "$id"
+    pw -R "$ROOT" useradd -n xgreeter -u "$id" -g xgreeter -G video -c "FreeBSD-X sign-in screen" \
+        -d /var/db/xgreeter -s /usr/sbin/nologin -w no
+fi
 echo live | pw -R "$ROOT" useradd -n live -u 1001 -c "Live" -G wheel,operator,video -s /bin/sh -d /home/live -h 0
 folder var/db/xgreeter xgreeter xgreeter 700
 folder home root wheel 755
 folder home/live live live 755
+for d in .config .config/freebsd-x; do folder "home/live/$d" live live 700; done
+# Not locked when nobody touches it: whoever has the stick may not know the password.
+# The installer first on the taskbar.
+printf '%s\n' screenlock.enabled=0 screenlock.timeout=0 \
+    shell.pinned=com.freebsdx.installer,com.freebsdx.files,com.freebsdx.browser,com.freebsdx.settings > "$ROOT/home/live/.config/freebsd-x/config"
+add file home/live/.config/freebsd-x/config live live 600
 file var/log/freebsdx.log 640 < /dev/null
 for f in passwd:644 group:644 master.passwd:600 pwd.db:644 spwd.db:600; do
     add file "etc/${f%:*}" root wheel "${f#*:}"
@@ -165,18 +205,82 @@ if [ "$TEST" -eq 1 ]; then
 # (/dev/console is the screen.)
 ( exec > /dev/ttyu0 2>&1 < /dev/null
 say() { echo; echo "LIVE: $*"; }
-wait_for() { i=0; while ! pgrep -x "$1" > /dev/null && [ $i -lt 60 ]; do sleep 1; i=$((i + 1)); done; pgrep -x "$1" > /dev/null; }
+# whose, program
+wait_for() { i=0; while ! pgrep -u "$1" -x "$2" > /dev/null && [ $i -lt 60 ]; do sleep 1; i=$((i + 1)); done; pgrep -u "$1" -x "$2" > /dev/null; }
 say up
-wait_for freebsdx && say "sign-in screen ok (${i}s)" || say "FAIL sign-in screen"
-sleep 15; say "wait: sign-in"; sleep 5
-wait_for xshell && say "desktop ok (${i}s)" || say "FAIL desktop"
-sleep 25
-pgrep -x xshell > /dev/null || say "FAIL desktop went away"
+# test-install.sh's own disk and no other, ever: this erases it. In bhyve, 20 GB to the
+# byte, the serial number that test gives it, and nothing on it (the first MB all zeros).
+test_disk() {
+    [ "$(sysctl -n kern.vm_guest)" = bhyve ] && [ -e /dev/nda0 ] &&
+        [ "$(diskinfo nda0 | cut -f3)" = 21474836480 ] && [ "$(diskinfo -s nda0)" = FBXTRYDISK ] &&
+        [ -z "$(dd if=/dev/nda0 bs=1m count=1 2>/dev/null | tr -d '\0' | head -c 1)" ]
+}
+# FreeBSD-X onto it, with the helper the installer app uses, and into it a script that
+# tells how it goes there (the installer itself puts nothing for tests in).
+if test_disk; then
+    wait_for live xshell || say "FAIL desktop by itself"
+    sleep 15; say "wait: desktop"; sleep 6
+    /usr/local/libexec/xinstalld disks
+    { printf 'disk=nda0\ndisk_bytes=21474836480\n'
+      printf 'login=sam\nfull_name=Sam Lee\npassword_hash=%s\n' "$(openssl passwd -6 trythis)"
+      printf 'root_password=0\nhostname=tryout\nkeyboard=us\nlocale=en_US.UTF-8\ntimezone=Asia/Seoul\n'
+    } | /usr/local/libexec/xinstalld run
+    rc=$?
+    echo "==== freebsdx-install.log"; tail -60 /var/log/freebsdx-install.log; cat /var/run/freebsdx-install
+    zpool list 2>&1 | grep zroot && say "FAIL the disk was not let go of"
+    if [ $rc -eq 0 ] && mkdir -p /tmp/t && zpool import -f -N -R /tmp/t zroot && mount -t zfs zroot/ROOT/default /tmp/t; then
+        cp /etc/rc.local.installed /tmp/t/etc/rc.local && chmod 755 /tmp/t/etc/rc.local
+        printf 'boot_multicons="YES"\nconsole="efi,comconsole"\nautoboot_delay="1"\n' >> /tmp/t/boot/loader.conf
+        sed -i '' '/^ttyu0/s/onifconsole/off/' /tmp/t/etc/ttys
+        umount /tmp/t; zpool export zroot && say "install ok" || say "install FAIL (export)"
+    else say "install FAIL (rc $rc)"; fi
+    sleep 3; poweroff; exit
+fi
+wait_for live xshell && say "desktop by itself ok (${i}s)" || say "FAIL desktop by itself"
+grep -q "sign-in screen started" /var/log/freebsdx.log && say "FAIL a sign-in screen came first"
+sleep 12; say "wait: desktop"; sleep 8
+pgrep -u live -x xshell > /dev/null || say "FAIL desktop went away"
+su -m live -c "env HOME=/home/live XDG_RUNTIME_DIR=/var/run/xdg/live /usr/local/bin/xsession sign-out" || say "FAIL signing out"
+wait_for xgreeter freebsdx && say "sign-in screen ok (${i}s)" || say "FAIL sign-in screen"
+sleep 12; say "wait: sign-in"; sleep 5
+wait_for live xshell && say "desktop ok (${i}s)" || say "FAIL desktop after signing in"
+sleep 15
+pgrep -u live -x xshell > /dev/null || say "FAIL desktop went away again"
 say "disk $(df -h / | tail -1)"
 say "memory $(sysctl -n hw.physmem hw.usermem | tr '\n' ' ')"
 ps -axo user,pid,command | grep -E 'freebsdx|xshell|xsession|xlogd' | grep -v grep
 echo "==== freebsdx.log"; tail -60 /var/log/freebsdx.log
 for f in /home/live/.local/state/freebsdx/freebsdx.log /var/db/xgreeter/.local/state/freebsdx/freebsdx.log; do echo "==== $f"; tail -80 "$f"; done
+echo "==== messages"; grep -iE 'error|fail|not found|signal' /var/log/messages | tail -30
+say end; sleep 5; poweroff ) &
+EOF
+    file etc/rc.local.installed 755 <<'EOF'
+#!/bin/sh
+# For test-install.sh only, put in by the test: how the installed system starts.
+( exec > /dev/ttyu0 2>&1 < /dev/null
+say() { echo; echo "LIVE: $*"; }
+wait_for() { i=0; while ! pgrep -u "$1" -x "$2" > /dev/null && [ $i -lt 90 ]; do sleep 1; i=$((i + 1)); done; pgrep -u "$1" -x "$2" > /dev/null; }
+say up
+wait_for xgreeter freebsdx && say "sign-in screen ok (${i}s)" || say "FAIL sign-in screen"
+grep -q "without a password" /var/log/freebsdx.log && say "FAIL somebody was signed in unasked"
+sleep 12; say "wait: sign-in"; sleep 5
+wait_for sam xshell && say "desktop ok (${i}s)" || say "FAIL desktop after signing in"
+sleep 15; say "wait: signed-in"; sleep 6
+pgrep -u sam -x xshell > /dev/null || say "FAIL desktop went away"
+[ "$(hostname)" = tryout ] || say "FAIL the name is $(hostname)"
+[ "$(date +%Z)" = KST ] || say "FAIL the time zone is $(date +%Z)"
+id sam | grep wheel | grep -q video || say "FAIL sam's groups: $(id sam)"
+[ "$(stat -f '%Su %Lp' /home/sam)" = "sam 700" ] || say "FAIL sam's folder: $(stat -f '%Su %Lp' /home/sam)"
+awk -F: '$1 == "root" && $2 !~ /^\*/ { exit 1 }' /etc/master.passwd || say "FAIL root can sign in"
+awk -F: '$2 == "" { bad = 1 } END { exit bad }' /etc/master.passwd || say "FAIL an account with no password"
+[ ! -e /etc/freebsdx-live ] || say "FAIL it thinks it is the stick"
+/usr/local/libexec/xinstalld run < /dev/null && say "FAIL it would install here"
+mount | grep -q /boot/efi || say "FAIL no /boot/efi"
+swapinfo | grep -q nda || say "FAIL no swap"
+pkg check -d -a -q || say "FAIL packages missing"
+say "packages $(pkg info -q | wc -l | tr -d ' '), $(zpool list -H -o size,alloc,health zroot | tr '\t' ' ')"
+zfs list; cat /etc/fstab /etc/rc.conf; cat /usr/local/etc/freebsdx/first-start
+echo "==== freebsdx.log"; tail -60 /var/log/freebsdx.log
 echo "==== messages"; grep -iE 'error|fail|not found|signal' /var/log/messages | tail -30
 say end; sleep 5; poweroff ) &
 EOF
@@ -200,9 +304,29 @@ comm -23 "$WORK/there" "$WORK/listed" | while read -r name; do
     elif [ -d "$f" ]; then echo "$name type=dir uname=root gname=wheel mode=$(stat -f %Lp "$f")"
     else echo "$name type=file uname=root gname=wheel mode=$(stat -f %Lp "$f")"; fi
 done >> "$META.names"
+# What packages bring that a running desktop does not use: what compilers need,
+# manuals, and whole packages that only other packages' tools want.
+# live-libs.py then sees that nothing the desktop loads is among it.
+for p in "$WORK"/pkgs/*; do
+    case ${p##*/} in
+        gcc[0-9]*|binutils-*|mpc-*|mpfr-*|perl5-*|python3*|py3*|openblas-*|suitesparse-*|boost-libs-*)
+            pkg query -F "$p" '.%Fp' ;;
+    esac
+done | sed 's/ /\\040/g' > "$WORK/unused"
+leave_out() {
+    awk '
+    NR == FNR { unused[$1]; next }
+    $1 in unused { next }
+    $1 ~ "^\\./usr/local/(include|libexec/gcc[0-9]*|lib32|x86_64-portbld[^/]*|lib/(gcc[0-9]+|perl5|python3[^/]*|cmake|girepository-1\\.0)|share/(doc|man|info|gtk-doc|gir-1\\.0|cmake|aclocal|examples|gcc[^/]*))(/|$)" { next }
+    $1 ~ "^\\./usr/local/llvm19/" && $1 !~ "^\\./usr/local/llvm19/lib$" && $1 !~ "/libLLVM[-.0-9]*so" { next }
+    $1 ~ "^\\./usr/share/(doc|man|examples|info)(/|$)" { next }
+    $1 ~ "^\\./usr/local/.*\\.(a|la)$" { next }
+    { print }' "$WORK/unused" -
+}
 awk '{ if (!($1 in line)) order[++n] = $1; line[$1] = $0 }
      END { for (i = 1; i <= n; i++) if (order[i] != "." && order[i] != "./") print line[order[i]] }' "$META.names" |
-    sort -k1,1 | { echo "#mtree"; echo ". type=dir uname=root gname=wheel mode=755"; cat; } > "$WORK/image.mtree"
+    sort -k1,1 | leave_out | { echo "#mtree"; echo ". type=dir uname=root gname=wheel mode=755"; cat; } > "$WORK/image.mtree"
+python3 "$HERE/live-libs.py" "$ROOT" "$WORK/image.mtree" >> "$LOG" 2>&1 || die "something the desktop needs was left out (see $LOG)"
 ( cd "$ROOT" && makefs -t ffs -N "$ROOT/etc" -b 5% -f 5% \
     -o version=2,label=FBXLIVE,softupdates=1,optimization=space "$WORK/root.ufs" "$WORK/image.mtree" ) >> "$LOG" 2>&1 ||
     die "the file system could not be written (see $LOG)"
