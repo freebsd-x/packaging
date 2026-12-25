@@ -9,7 +9,7 @@
 # and packaging, which aren't built, ng_ubt, a kernel module of its own, and
 # xdrm's kernel side, which is the kmod port), each at its origin/main and in the manifest's path. DISTVERSION =
 # the project version + the date of the newest commit pinned.
-# graphics/freebsd-x-kmod: xdrm's origin/main and its date.
+# graphics/freebsd-x-kmod: xdrm's and xtfs's origin/main, and the later one's date.
 #
 # Only pushed commits can be fetched, so origin/main is used, not HEAD: a
 # repo with commits not pushed yet is pinned without them (and named).
@@ -79,11 +79,17 @@ EOF
 echo "=> x11-wm/freebsd-x $base.$newest ($n repos)"
 
 # ── graphics/freebsd-x-kmod ───────────────────────────────────────────────────
+# The version takes the later commit's date of the two, as mkkmod.sh's does.
 xh=$(pin kernel/xdrm)
 xd=$(when kernel/xdrm)
+th=$(pin kernel/xtfs)
+td=$(when kernel/xtfs)
+[ "$td" -le "$xd" ] || xd=$td
 sed -i '' -e "s/^GH_TAGNAME=.*/GH_TAGNAME=	$xh/" \
-          -e "s/^XDRM_DATE=.*/XDRM_DATE=	$xd/" "$KMOD/Makefile"
-echo "=> graphics/freebsd-x-kmod xdrm $xh ($xd)"
+          -e "s/^XDRM_DATE=.*/XDRM_DATE=	$xd/" \
+          -e "s/^\(GH_TUPLE=	freebsd-x:xtfs:\)[0-9a-f]*:/\1$th:/" "$KMOD/Makefile"
+grep -q "freebsd-x:xtfs:$th:" "$KMOD/Makefile" || die "the kmod port's xtfs commit was not set"
+echo "=> graphics/freebsd-x-kmod xdrm $xh, xtfs $th ($xd)"
 
 if [ "$FETCH" -eq 1 ]; then
     for port in "$DESKTOP" "$KMOD"; do

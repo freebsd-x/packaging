@@ -1,17 +1,19 @@
 PORTNAME=	freebsd-x-kmod
 # The kernel it is built for comes first: a kernel upgrade needs a rebuild,
-# and the version shows it. update.sh sets the commit and its date.
-XDRM_DATE=	202612250457
+# and the version shows it. update.sh sets the commits and the later one's date.
+XDRM_DATE=	202612250719
 PORTVERSION=	0.1.${OSVERSION}.${XDRM_DATE}
 DISTVERSION=	0.1.${XDRM_DATE}
 CATEGORIES=	graphics
 
 MAINTAINER=	freebsd-x@users.noreply.github.com
-COMMENT=	xdrm: FreeBSD-X's DRM framework and display drivers
+COMMENT=	FreeBSD-X's kernel modules: xdrm (displays) and xtfs (sticks)
 WWW=		https://github.com/freebsd-x/xdrm
 
-LICENSE=	BSD2CLAUSE
-LICENSE_FILE=	${WRKSRC}/LICENSE
+LICENSE=	BSD2CLAUSE MIT
+LICENSE_COMB=	multi
+LICENSE_FILE_BSD2CLAUSE=	${WRKSRC}/LICENSE
+LICENSE_FILE_MIT=	${WRKSRC_xtfs}/LICENSE
 
 ONLY_FOR_ARCHS=	amd64
 ONLY_FOR_ARCHS_REASON=	only developed and tested on amd64
@@ -22,13 +24,20 @@ GH_ACCOUNT=	freebsd-x
 GH_PROJECT=	xdrm
 GH_TAGNAME=	8246ea09b582
 
-MODULES=	xdrm xdrm_fb xdrm_intel
-PLIST_FILES=	${MODULES:S,^,${KMODDIR}/,:S,$,.ko,}
+# xtfs, the file system for sticks, from its own repository (update.sh sets the commit).
+GH_TUPLE=	freebsd-x:xtfs:92940c9bf0f2:xtfs
+
+MODULES=	xdrm xdrm_fb xdrm_intel xdrm_radeon
+PLIST_FILES=	${MODULES:S,^,${KMODDIR}/,:S,$,.ko,} ${KMODDIR}/xtfs.ko
+
+post-build:
+	${SETENV} ${MAKE_ENV} ${MAKE_CMD} -C ${WRKSRC_xtfs}/kernel
 
 do-install:
 	${MKDIR} ${STAGEDIR}${KMODDIR}
 .for m in ${MODULES}
 	${INSTALL_KLD} ${WRKSRC}/modules/${m}/${m}.ko ${STAGEDIR}${KMODDIR}
 .endfor
+	${INSTALL_KLD} ${WRKSRC_xtfs}/kernel/xtfs.ko ${STAGEDIR}${KMODDIR}
 
 .include <bsd.port.mk>

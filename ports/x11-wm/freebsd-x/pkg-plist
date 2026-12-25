@@ -151,6 +151,9 @@ libdata/pkgconfig/freebsdx-ui.pc
 libexec/freebsdx-session
 libexec/freebsdx-update
 libexec/xinstalld
+sbin/fsck_xtfs
+sbin/mount_xtfs
+sbin/newfs_xtfs
 share/freebsdx/apps/AppManager.xapp/Resources/icon.svg
 share/freebsdx/apps/AppManager.xapp/manifest.json
 share/freebsdx/apps/Archive.xapp/Resources/icon.svg
@@ -220,6 +223,7 @@ share/freebsdx/fonts/NanumGothicBold.ttf
 share/freebsdx/fonts/OFL.txt
 share/freebsdx/freebsdx.p/blit.frag.spv
 share/freebsdx/freebsdx.p/blit.vert.spv
+share/freebsdx/freebsdx.p/blit_plain.frag.spv
 share/freebsdx/freebsdx.p/blur_h.frag.spv
 share/freebsdx/freebsdx.p/blur_v.frag.spv
 share/freebsdx/freebsdx.p/cursor.frag.spv
