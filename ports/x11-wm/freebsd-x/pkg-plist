@@ -33,6 +33,7 @@ bin/maps
 bin/musicplayer
 bin/notes
 bin/pdfviewer
+bin/scene3d
 bin/settings_app
 bin/taskmanager
 bin/terminal
@@ -198,6 +199,8 @@ share/freebsdx/apps/Notes.xapp/Resources/icon.svg
 share/freebsdx/apps/Notes.xapp/manifest.json
 share/freebsdx/apps/PDFViewer.xapp/Resources/icon.svg
 share/freebsdx/apps/PDFViewer.xapp/manifest.json
+share/freebsdx/apps/Scene3D.xapp/Resources/icon.svg
+share/freebsdx/apps/Scene3D.xapp/manifest.json
 share/freebsdx/apps/Settings.xapp/Resources/icon.svg
 share/freebsdx/apps/Settings.xapp/manifest.json
 share/freebsdx/apps/TaskManager.xapp/Resources/icon.svg
@@ -244,8 +247,10 @@ share/freebsdx/freebsdx.p/ui_glyphs.frag.spv
 share/freebsdx/freebsdx.p/ui_glyphs.vert.spv
 share/freebsdx/freebsdx.p/ui_image.frag.spv
 share/freebsdx/freebsdx.p/ui_image.vert.spv
+share/freebsdx/freebsdx.p/ui_image_plain.frag.spv
 share/freebsdx/freebsdx.p/ui_solid.frag.spv
 share/freebsdx/freebsdx.p/ui_solid.vert.spv
+share/freebsdx/freebsdx.p/ui_solid_plain.frag.spv
 share/freebsdx/freebsdx.p/ui_text.frag.spv
 share/freebsdx/freebsdx.p/ui_text.vert.spv
 share/freebsdx/hanja.txt
@@ -254,4 +259,6 @@ share/freebsdx/x-hangul/OFL.txt
 share/freebsdx/x-hangul/XHangul-Bold.ttf
 share/freebsdx/x-hangul/XHangul-Light.ttf
 share/freebsdx/x-hangul/XHangul-Regular.ttf
+share/freebsdx/x-hangul/XHangulMono-Bold.ttf
+share/freebsdx/x-hangul/XHangulMono-Regular.ttf
 @dir(root,wheel,0700) /var/db/xblued

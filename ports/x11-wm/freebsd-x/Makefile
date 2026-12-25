@@ -1,7 +1,7 @@
 PORTNAME=	freebsd-x
 # Set, with GH_TUPLE, by packaging/ports/update.sh: the project version and
 # the date of the newest commit pinned, so each snapshot is an upgrade.
-DISTVERSION=	1.0.0.202612251242
+DISTVERSION=	1.0.0.202612251923
 CATEGORIES=	x11-wm wayland
 
 MAINTAINER=	freebsd-x@users.noreply.github.com
@@ -56,17 +56,18 @@ USE_GITHUB=	nodefault
 GH_TUPLE=	freebsd-x:protocol:d1aa9bc5de68:protocol/include \
 		freebsd-x:xserver:2618169cc8db:xserver/core/xserver \
 		freebsd-x:wayland-bridge:b5c2f5ba3db0:wayland_bridge/core/wayland-bridge \
-		freebsd-x:xkit:bc0697fea79b:xkit/sdk/xkit \
-		freebsd-x:xrender:82cd5891df36:xrender/sdk/xrender \
+		freebsd-x:xkit:beecab24ffa3:xkit/sdk/xkit \
+		freebsd-x:xrender:6ec9ceb6b35d:xrender/sdk/xrender \
 		freebsd-x:xweb:a2f5a70914b3:xweb/sdk/xweb \
+		freebsd-x:x3d:36098fce039e:x3d/sdk/x3d \
 		freebsd-x:xshell:aa54c0531ece:xshell/core/xshell \
 		freebsd-x:xlogin:0b1ebfb8ba05:xlogin/core/xlogin \
 		freebsd-x:lockscreen:79e3dd84f392:lockscreen/core/lockscreen \
-		freebsd-x:xdrm:6b3b950fee21:xdrm/kernel/xdrm \
+		freebsd-x:xdrm:a9714d1c6753:xdrm/kernel/xdrm \
 		freebsd-x:xtfs:cd0ed45e16ed:xtfs/kernel/xtfs \
 		freebsd-x:AppManager:1b2119c54acf:appmanager/apps/AppManager.xapp \
 		freebsd-x:Archive:8e8c05b6da66:archive/apps/Archive.xapp \
-		freebsd-x:Assistant:425a83d75277:assistant/apps/Assistant.xapp \
+		freebsd-x:Assistant:739b541e9c34:assistant/apps/Assistant.xapp \
 		freebsd-x:Browser:2cb52d27bb2f:browser/apps/Browser.xapp \
 		freebsd-x:Calculator:5d5aa09d2882:calculator/apps/Calculator.xapp \
 		freebsd-x:Calendar:9324d336d18f:calendar/apps/Calendar.xapp \
@@ -86,16 +87,17 @@ GH_TUPLE=	freebsd-x:protocol:d1aa9bc5de68:protocol/include \
 		freebsd-x:MusicPlayer:87d700b3eec2:musicplayer/apps/MusicPlayer.xapp \
 		freebsd-x:Notes:d6299da73189:notes/apps/Notes.xapp \
 		freebsd-x:PDFViewer:bd23dade9b2a:pdfviewer/apps/PDFViewer.xapp \
+		freebsd-x:Scene3D:a29dc515190e:scene3d/apps/Scene3D.xapp \
 		freebsd-x:Settings:731b55689d8f:settings/apps/Settings.xapp \
 		freebsd-x:TaskManager:5a67b9b07c00:taskmanager/apps/TaskManager.xapp \
-		freebsd-x:Terminal:497431d9d890:terminal/apps/Terminal.xapp \
+		freebsd-x:Terminal:aa082dee8133:terminal/apps/Terminal.xapp \
 		freebsd-x:TextEditor:7df8ad330242:texteditor/apps/TextEditor.xapp \
 		freebsd-x:VideoPlayer:e73c223820bd:videoplayer/apps/VideoPlayer.xapp \
 		freebsd-x:Weather:d5983fbb2f65:weather/apps/Weather.xapp \
 		freebsd-x:Welcome:bde262dec25c:welcome/apps/Welcome.xapp \
-		freebsd-x:tools:eb85e2126b34:tools/tools \
-		freebsd-x:scripts:bf30c21f564b:scripts/scripts \
-		freebsd-x:build:33aeb69b8fc6:build/build
+		freebsd-x:tools:40ac0af01692:tools/tools \
+		freebsd-x:scripts:cce9e3b943c6:scripts/scripts \
+		freebsd-x:build:e4f8157678a2:build/build
 # END GH_TUPLE
 
 post-extract:

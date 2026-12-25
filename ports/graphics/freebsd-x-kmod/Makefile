@@ -1,7 +1,7 @@
 PORTNAME=	freebsd-x-kmod
 # The kernel it is built for comes first: a kernel upgrade needs a rebuild,
 # and the version shows it. update.sh sets the commits and the later one's date.
-XDRM_DATE=	202612251138
+XDRM_DATE=	202612251923
 PORTVERSION=	0.1.${OSVERSION}.${XDRM_DATE}
 DISTVERSION=	0.1.${XDRM_DATE}
 CATEGORIES=	graphics
@@ -22,7 +22,7 @@ USES=		kmod uidfix
 USE_GITHUB=	yes
 GH_ACCOUNT=	freebsd-x
 GH_PROJECT=	xdrm
-GH_TAGNAME=	6b3b950fee21
+GH_TAGNAME=	a9714d1c6753
 
 # xtfs, the file system for sticks, from its own repository (update.sh sets the commit).
 GH_TUPLE=	freebsd-x:xtfs:cd0ed45e16ed:xtfs
