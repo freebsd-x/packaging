@@ -250,5 +250,6 @@ share/freebsdx/hanja.txt
 share/freebsdx/locale/ko.lang
 share/freebsdx/x-hangul/OFL.txt
 share/freebsdx/x-hangul/XHangul-Bold.ttf
+share/freebsdx/x-hangul/XHangul-Light.ttf
 share/freebsdx/x-hangul/XHangul-Regular.ttf
 @dir(root,wheel,0700) /var/db/xblued
