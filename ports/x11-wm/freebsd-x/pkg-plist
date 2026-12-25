@@ -240,6 +240,8 @@ share/freebsdx/freebsdx.p/squircle.frag.spv
 share/freebsdx/freebsdx.p/squircle.vert.spv
 share/freebsdx/freebsdx.p/triangle.frag.spv
 share/freebsdx/freebsdx.p/triangle.vert.spv
+share/freebsdx/freebsdx.p/ui_glyphs.frag.spv
+share/freebsdx/freebsdx.p/ui_glyphs.vert.spv
 share/freebsdx/freebsdx.p/ui_image.frag.spv
 share/freebsdx/freebsdx.p/ui_image.vert.spv
 share/freebsdx/freebsdx.p/ui_solid.frag.spv

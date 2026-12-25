@@ -1,7 +1,7 @@
 PORTNAME=	freebsd-x
 # Set, with GH_TUPLE, by packaging/ports/update.sh: the project version and
 # the date of the newest commit pinned, so each snapshot is an upgrade.
-DISTVERSION=	1.0.0.202612251046
+DISTVERSION=	1.0.0.202612251242
 CATEGORIES=	x11-wm wayland
 
 MAINTAINER=	freebsd-x@users.noreply.github.com
@@ -54,15 +54,15 @@ MESON_ARGS=	-Dtests=disabled -Dvoice=enabled
 USE_GITHUB=	nodefault
 # BEGIN GH_TUPLE (update.sh)
 GH_TUPLE=	freebsd-x:protocol:d1aa9bc5de68:protocol/include \
-		freebsd-x:xserver:b4f375c7280f:xserver/core/xserver \
+		freebsd-x:xserver:2618169cc8db:xserver/core/xserver \
 		freebsd-x:wayland-bridge:b5c2f5ba3db0:wayland_bridge/core/wayland-bridge \
-		freebsd-x:xkit:2e99d71043f1:xkit/sdk/xkit \
+		freebsd-x:xkit:bc0697fea79b:xkit/sdk/xkit \
 		freebsd-x:xrender:82cd5891df36:xrender/sdk/xrender \
 		freebsd-x:xweb:a2f5a70914b3:xweb/sdk/xweb \
 		freebsd-x:xshell:aa54c0531ece:xshell/core/xshell \
 		freebsd-x:xlogin:0b1ebfb8ba05:xlogin/core/xlogin \
 		freebsd-x:lockscreen:79e3dd84f392:lockscreen/core/lockscreen \
-		freebsd-x:xdrm:8246ea09b582:xdrm/kernel/xdrm \
+		freebsd-x:xdrm:6b3b950fee21:xdrm/kernel/xdrm \
 		freebsd-x:xtfs:cd0ed45e16ed:xtfs/kernel/xtfs \
 		freebsd-x:AppManager:1b2119c54acf:appmanager/apps/AppManager.xapp \
 		freebsd-x:Archive:8e8c05b6da66:archive/apps/Archive.xapp \
@@ -75,7 +75,7 @@ GH_TUPLE=	freebsd-x:protocol:d1aa9bc5de68:protocol/include \
 		freebsd-x:ColorPicker:ca6c1294ac39:colorpicker/apps/ColorPicker.xapp \
 		freebsd-x:Contacts:17aaad8d4624:contacts/apps/Contacts.xapp \
 		freebsd-x:DemoApp:b03a259b9514:demoapp/apps/DemoApp.xapp \
-		freebsd-x:DiskManager:f0a7204bade6:diskmanager/apps/DiskManager.xapp \
+		freebsd-x:DiskManager:88324c7d9f3c:diskmanager/apps/DiskManager.xapp \
 		freebsd-x:Files:f289e58917b9:files/apps/Files.xapp \
 		freebsd-x:FontManager:cb0c1ea728f0:fontmanager/apps/FontManager.xapp \
 		freebsd-x:GpuDemo:255262fdddc8:gpudemo/apps/GpuDemo.xapp \
@@ -94,8 +94,8 @@ GH_TUPLE=	freebsd-x:protocol:d1aa9bc5de68:protocol/include \
 		freebsd-x:Weather:d5983fbb2f65:weather/apps/Weather.xapp \
 		freebsd-x:Welcome:bde262dec25c:welcome/apps/Welcome.xapp \
 		freebsd-x:tools:eb85e2126b34:tools/tools \
-		freebsd-x:scripts:97d7a0f1d9e4:scripts/scripts \
-		freebsd-x:build:61667a99df2b:build/build
+		freebsd-x:scripts:bf30c21f564b:scripts/scripts \
+		freebsd-x:build:33aeb69b8fc6:build/build
 # END GH_TUPLE
 
 post-extract:
