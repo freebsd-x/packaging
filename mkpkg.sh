@@ -121,13 +121,17 @@ meson install --no-rebuild --quiet -C "$BUILD" --destdir "$STAGE"
 # The boot services. freebsdx's own rc.d (boot straight into the desktop) is
 # left out: it still starts the old xserver binary.
 install -d -m 755 "$P/etc/rc.d"
-for svc in xsessiond xblued; do
+for svc in xsessiond xblued freebsdx_started; do
     install -m 755 "$SRC/core/xserver/rc.d/$svc" "$P/etc/rc.d/$svc"
 done
 # The system log: the desktop's events and xsessiond, in /var/log/freebsdx.log.
 install -d -m 755 "$P/etc/syslog.d" "$P/etc/newsyslog.conf.d"
 install -m 644 "$SRC/core/xserver/syslog/freebsdx.conf" "$P/etc/syslog.d/freebsdx.conf"
 install -m 644 "$SRC/core/xserver/syslog/newsyslog-freebsdx.conf" "$P/etc/newsyslog.conf.d/freebsdx.conf"
+# The boot menu's Recovery, for the installer to put in /boot (systems without a recovery
+# partition have the usual menu with it, too).
+install -d -m 755 "$P/share/freebsdx/boot"
+install -m 644 "$SRC/packaging/recovery/local.lua" "$P/share/freebsdx/boot/local.lua"
 # xblued keeps its pairings here (root only).
 install -d -m 700 "$STAGE/var/db/xblued"
 
