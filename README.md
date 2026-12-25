@@ -12,6 +12,7 @@ release bundles and boot images. Developer and test tools live in
 | `mkrepo.sh`   | you    | Builds a signed pkg repository from `dist/`, so machines install and upgrade with `pkg` |
 | `release.sh`  | you    | Packs every app as an `.xpkg` bundle, signs them, writes `catalog.json` |
 | `make-live.sh` | you   | Builds a USB stick image that starts FreeBSD-X, nothing installed |
+| `mkrelease.sh` | you   | Makes a release's files (signed package repository, compressed image); publishes nothing |
 | `test-live.sh` | root  | Starts such an image in a virtual machine and signs in |
 | `make-iso.sh` | root   | Old (FreeBSD 15.0): builds a bootable ISO; `make-live.sh` replaces it |
 | `make-usb.sh` | root   | Old: builds a USB image from the ISO's staged root |
@@ -147,6 +148,25 @@ FreeBSD's installer image, everything else from `dist/` and pkg's cache.
 To test it: make the image with `-T`, then
 `sudo sh packaging/test-live.sh image.img /new/results`. That starts it in a
 virtual machine, signs out and in, and keeps pictures and logs.
+
+## A release
+
+`mkrelease.sh` makes the files of a release, as one GitHub release holds them: the
+stick's packages as a `pkg` repository (its catalogue signed with your key), the
+live image compressed and in parts under 2 GiB, and `SHA256SUMS`. It publishes
+nothing; uploading them is up to you.
+
+```sh
+packaging/mkrelease.sh -r <work>/root/usr/local/share/freebsdx-live/packages \
+    -i freebsd-x-live.img -s /path/to/your/private.key -o release/
+```
+
+`<work>` is `make-live.sh`'s work folder. The key stays with you: never in a
+repository. Without `-s` the release is for trying only. A release has no folders
+and GitHub changes names with a comma in them, so the packages are renamed and the
+catalogue made after that; `pkg` (and Recovery's reinstall) then use
+`https://github.com/freebsd-x/packaging/releases/latest/download` as the url, with
+`freebsd-x.conf` and `freebsd-x.pub` from the release.
 
 ## Ports
 
