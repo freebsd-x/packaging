@@ -14,6 +14,7 @@
 #   -k  the xdrm driver (default: the newest freebsd-x-kmod-*.pkg there)
 #   -w  where to work, about 9 GB; it must be new or empty
 #   -o  the image (default: FreeBSD-X-live.img in the work folder)
+#   -f  a folder with the Wi-Fi firmware packages (default: fetched now, about 35 MB)
 #   -T  for the virtual machine test: also talks on the serial port
 #
 # What the desktop needs comes from pkg's cache on this computer, in the
@@ -32,10 +33,11 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 STICK='' PKG='' KMOD='' WORK='' OUT='' TEST=0
 usage() { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 2; }
 die() { echo "make-live: $*" >&2; exit 1; }
-while getopts i:p:k:w:o:T opt; do
+FWDIR=
+while getopts i:p:k:w:o:f:T opt; do
     case $opt in
         i) STICK=$OPTARG ;; p) PKG=$OPTARG ;; k) KMOD=$OPTARG ;;
-        w) WORK=$OPTARG ;; o) OUT=$OPTARG ;; T) TEST=1 ;; *) usage ;;
+        w) WORK=$OPTARG ;; o) OUT=$OPTARG ;; f) FWDIR=$OPTARG ;; T) TEST=1 ;; *) usage ;;
     esac
 done
 [ "$(id -u)" -ne 0 ] || die "run it as your own user; it needs no root"
@@ -109,6 +111,28 @@ ln -s "$(realpath "$PKG")" "$(realpath "$KMOD")" "$WORK/pkgs/"
 inroot add "$WORK/pkgs/$(pkg query %n-%v mesa-dri).pkg" "$WORK/pkgs/$(basename "$PKG")" || die "the desktop could not be installed (see $LOG)"
 inroot add "$WORK/pkgs/$(basename "$KMOD")" || die "the driver could not be installed (see $LOG)"
 
+# ── Firmware for Wi-Fi cards ──────────────────────────────────────────────────
+# The chip makers' own files, which FreeBSD's drivers load (iwlwifi: Intel's newer cards;
+# rtw88, rtw89: Realtek; mt76: MediaTek; ath10k: Qualcomm): on the stick, so Wi-Fi works
+# there, and for the installer to put on the disk. Older Intel cards' (iwm) come with
+# FreeBSD. They are plain files in /boot/firmware, whatever the kernel.
+FIRMWARE="wifi-firmware-iwlwifi-kmod wifi-firmware-rtw88-kmod wifi-firmware-rtw89-kmod wifi-firmware-mt76-kmod wifi-firmware-ath10k-kmod"
+say "firmware for Wi-Fi cards"
+if [ -z "$FWDIR" ]; then
+    FWDIR=$WORK/fw
+    # shellcheck disable=SC2086  # names, one word each
+    pkg -o INSTALL_AS_USER=true fetch -y -U -o "$FWDIR" $FIRMWARE >> "$LOG" 2>&1 ||
+        die "the Wi-Fi firmware could not be fetched (see $LOG); or give a folder of them with -f"
+fi
+find "$FWDIR" -name 'wifi-firmware-*.pkg' | while read -r f; do
+    cp "$f" "$WORK/pkgs/$(pkg query -F "$f" %n-%v).pkg"      # (a fetched one has a hash in its name)
+done
+for p in $FIRMWARE; do
+    f=$(ls "$WORK/pkgs/$p"-[0-9]*.pkg 2>/dev/null | head -1)
+    [ -n "$f" ] || die "no package $p in $FWDIR"
+    inroot add "$f" || die "$p could not be installed (see $LOG)"
+done
+
 # ── What the installer installs ───────────────────────────────────────────────
 # A package repository on the stick, so installing needs no internet: these and what they
 # need. The names are the installer's (core/xserver's install_plan.h).
@@ -124,6 +148,9 @@ cp -L "$WORK"/pkgs/*.pkg "$POOL/"
 chmod 644 "$POOL"/*.pkg
 pkg repo "$POOL" >> "$LOG" 2>&1 || die "no catalogue of them could be made (see $LOG)"
 echo "stick: { url: \"file://$STICK_DIR/packages\", enabled: yes }" > "$ROOT$STICK_DIR/repos/stick.conf"
+# What the installer installs besides (xinstalld reads this list).
+# shellcheck disable=SC2086
+printf '%s\n' $FIRMWARE > "$ROOT$STICK_DIR/extras"
 # Is everything there? An installation is worked out from these alone, and not done.
 echo "stick: { url: \"file://$POOL\", enabled: yes }" > "$WORK/check/stick.conf"
 mkdir "$WORK/empty"
@@ -133,7 +160,7 @@ fromstick update -f || die "the catalogue cannot be read (see $LOG)"
 # -y when there's no terminal, -n says nothing at all. It says 1 when there's something to do.)
 fromstick rquery %n freebsd-x || die "the desktop is not in the catalogue (see $LOG)"
 # shellcheck disable=SC2086  # names, one word each
-fromstick install -U -n -y $INSTALLS || true
+fromstick install -U -n -y $INSTALLS $FIRMWARE || true
 tail -20 "$LOG" | grep -q "^Number of packages to be installed: " || die "something to install is missing (see $LOG)"
 
 # ── What makes it a live system ───────────────────────────────────────────────
