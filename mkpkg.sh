@@ -225,7 +225,9 @@ EOF
     done < "$WORK/deppkgs"
     # Fonts no library asks for: text, emoji in colour, and Korean (with the Hanja),
     # which noto-basic hasn't. (Asked of the repository where this computer hasn't them.)
-    for p in noto-basic noto-emoji noto-sans-kr; do
+    # mesa-dri: the graphics drivers, found while running, so ldd does not show them; the
+    # desktop does not start without one (its lavapipe draws where no chip can).
+    for p in mesa-dri noto-basic noto-emoji noto-sans-kr; do
         pkg query '  "%n": { origin: "%o", version: "%v" },' "$p" ||
             pkg rquery '  "%n": { origin: "%o", version: "%v" },' "$p" ||
             { echo "mkpkg: no package $p to depend on" >&2; exit 1; }
