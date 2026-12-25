@@ -43,8 +43,11 @@ removal are clean, and it fetches missing dependencies. Then it:
   user-writable build folder is refused, because it could be replaced with
   anything. To run a desktop from a build folder again, use
   `scripts/xsessiond-install.sh`, which allows the dev builds;
-- restarts both services, unless a desktop is running. If one is, it prints
-  the command to run after you stop the desktop.
+- restarts both services, so the new version runs without a reboot. If someone
+  is signed in it asks first, because their desktop closes (`-r`: don't ask).
+  With no terminal to ask on, or after a no, it only installs. A desktop
+  started with `fbx-startx` is left alone, and it prints what to run.
+  `test-install.sh` tries these cases with stand-in commands.
 
 `-n` shows what it would do without doing it. `sudo packaging/install.sh -u`
 removes the packages and their `rc.conf` settings.

@@ -1,20 +1,23 @@
 #!/bin/sh
 # packaging/install.sh — install, upgrade or remove FreeBSD-X (run as root).
 #
-#   install.sh [-n] [package.pkg ...]   install or upgrade
+#   install.sh [-n] [-r] [package.pkg ...]   install or upgrade
 #   install.sh -u [-n]                  uninstall
 #
 #   package.pkg  made by mkpkg.sh (default: the newest freebsd-x-*.pkg in
 #                packaging/dist). Give freebsd-x-dbg-*.pkg too for debug info,
 #                and freebsd-x-kmod-*.pkg (mkkmod.sh) for the xdrm driver.
 #   -n           show what would be done; change nothing
+#   -r           restart the desktop afterwards without asking
 #   -u           remove FreeBSD-X (all three packages) and its rc.conf settings
 #
 # Install: pkg add the package (pkg tracks every file; what it
 # needs is installed from FreeBSD's packages first), enable xsessiond and xblued in rc.conf, allow only the
-# installed compositor to use them, and restart them. The services are left
-# alone while a desktop is running (it is using them): stop the desktop and
-# run the printed command.
+# installed compositor to use them, and restart them: the sign-in screen comes
+# back as the new version, with no reboot. If someone is signed in, it asks
+# first, because their desktop closes; the answer is no unless you say yes.
+# A desktop started with fbx-startx is left alone: stop it and run the printed
+# command.
 #
 # The kmod package only puts the xdrm modules in /boot/modules: nothing is
 # loaded and no boot setting changes. It is refused unless it was built for
@@ -32,9 +35,11 @@ SERVICES="xsessiond xblued"
 
 DRY=0
 UNINSTALL=0
-while getopts nu opt; do
+RESTART=0
+while getopts nru opt; do
     case $opt in
         n) DRY=1 ;;
+        r) RESTART=1 ;;
         u) UNINSTALL=1 ;;
         *) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 2 ;;
     esac
@@ -49,7 +54,44 @@ run() {
 
 [ "$DRY" -eq 1 ] || [ "$(id -u)" -eq 0 ] || die "must run as root (sudo $0 $*)"
 
-desktop_running() { pgrep -x freebsdx >/dev/null 2>&1; }
+# The desktops on the screen, "pid user kind" a line: kind is person (signed
+# in), signin (the sign-in screen) or startx (fbx-startx, or a build folder's).
+# pgrep -a: also the one this runs inside, in its Terminal. Test runs
+# (--headless, --virtual) never have the screen and don't count.
+desktops() {
+    for pid in $(pgrep -ax freebsdx 2>/dev/null); do
+        ps -ww -o pid= -o user= -o command= -p "$pid" 2>/dev/null
+    done | awk '
+        / --(headless|virtual)( |$)/ { next }
+        / --sign-in-only( |$)/       { print $1, $2, "signin"; next }
+        / --session( |$)/            { print $1, $2, "person"; next }
+                                     { print $1, $2, "startx" }'
+}
+desktop_running() { [ -n "$(desktops)" ]; }
+
+# Stop the services, wait until every desktop has let go of the screen (the
+# next one couldn't have it), and start them again. A script of its own: run
+# from the desktop's Terminal, it must outlive that desktop.
+restart_script() {
+    cat <<'EOS'
+live() {
+    for pid in $(pgrep -ax freebsdx); do
+        ps -ww -o command= -p "$pid" | grep -qE -- ' --(session|sign-in-only)( |$)' && echo "$pid"
+    done
+}
+service xsessiond stop
+i=0
+while [ -n "$(live)" ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
+stuck=$(live)
+if [ -n "$stuck" ]; then
+    echo "a desktop did not close in 10 s; ending it"
+    kill -KILL $stuck
+    sleep 1
+fi
+service xblued restart
+service xsessiond start
+EOS
+}
 installed() { pkg info -e "$1" 2>/dev/null; }
 
 # ── Uninstall ─────────────────────────────────────────────────────────────────
@@ -132,16 +174,47 @@ fi
 run sysrc xsessiond_enable=YES xsessiond_compositor="$COMPOSITOR"
 run sysrc xblued_enable=YES xblued_compositor="$COMPOSITOR"
 
-if desktop_running; then
+people=$(desktops | awk '$3 == "person" { print $2 }' | sort -u | paste -sd ' ' -)
+if desktops | grep -q ' startx$'; then
     echo
     echo "=> A desktop is running, so the services were not restarted. Stop it"
     echo "   (fbx-stopx), then, as root:"
     echo "     service xsessiond restart && service xblued restart"
     echo "   and start the installed desktop as your user: fbx-startx"
+    exit 0
+fi
+
+if [ -n "$people" ] && [ "$RESTART" -eq 0 ]; then
+    answer=
+    if [ -t 0 ] && [ "$DRY" -eq 0 ]; then
+        echo
+        echo "=> Installed. The new version starts when the desktop restarts."
+        echo "   Signed in now: $people. Their programs close, and anything not"
+        echo "   saved is lost."
+        printf "   Restart the desktop now? [y/N] "
+        read -r answer || true
+    fi
+    case $answer in
+        [yY]|[yY][eE][sS]) ;;
+        *)
+            echo
+            echo "=> Installed, not restarted: signed in now: $people."
+            echo "   When their work is saved, restart the computer, or run this again"
+            echo "   with -r: sudo $HERE/install.sh -r"
+            exit 0 ;;
+    esac
+fi
+
+echo
+if [ "$DRY" -eq 1 ]; then
+    echo "+ restart xsessiond and xblued${people:+, closing the desktop of: $people}"
+elif [ -n "$people" ]; then
+    echo "=> Restarting the desktop. The sign-in screen comes back in a few seconds."
+    # Its own session, so closing this Terminal doesn't end it; to the system log.
+    daemon -f -S -T freebsdx-install sh -c "$(restart_script)"
 else
-    for svc in $SERVICES; do
-        run service "$svc" restart
-    done
-    echo
-    echo "=> Installed. Start the desktop as your user, on a console: fbx-startx"
+    sh -c "$(restart_script)"
+    echo "=> Installed and restarted."
+    [ "$(sysrc -qn xsessiond_desktop 2>/dev/null)" = YES ] ||
+        echo "   Start the desktop as your user, on a console: fbx-startx"
 fi
