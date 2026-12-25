@@ -1,0 +1,5 @@
+#!/bin/sh
+# After removing, as root: the port runs this file, and mkpkg.sh puts what follows
+# the next line in its own package, so both do the same.
+[ "$2" = POST-DEINSTALL ] || exit 0
+service syslogd status >/dev/null 2>&1 && service syslogd reload >/dev/null 2>&1 || true

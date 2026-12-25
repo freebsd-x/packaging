@@ -6,8 +6,8 @@
 #   -n  only rewrite the Makefiles; don't fetch or regenerate distinfo
 #
 # x11-wm/freebsd-x: one GH_TUPLE per repo in the manifest (except manifest
-# and packaging, which aren't built, and xdrm's kernel side, which is the kmod
-# port), each at its origin/main and in the manifest's path. DISTVERSION =
+# and packaging, which aren't built, ng_ubt, a kernel module of its own, and
+# xdrm's kernel side, which is the kmod port), each at its origin/main and in the manifest's path. DISTVERSION =
 # the project version + the date of the newest commit pinned.
 # graphics/freebsd-x-kmod: xdrm's origin/main and its date.
 #
@@ -22,7 +22,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 MANIFEST="$ROOT/manifest/default.xml"
 DESKTOP="$HERE/x11-wm/freebsd-x"
 KMOD="$HERE/graphics/freebsd-x-kmod"
-SKIP="manifest packaging"
+SKIP="manifest packaging ng_ubt"
 
 FETCH=1
 [ "${1:-}" = -n ] && FETCH=0

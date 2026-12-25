@@ -1,5 +1,6 @@
 bin/appmanager
 bin/archive
+bin/assistant
 bin/browser
 bin/calculator
 bin/calendar
@@ -12,8 +13,6 @@ bin/diskmanager
 bin/fbx-hwreport
 bin/fbx-open
 bin/fbx-restartx
-bin/xscreenshot
-bin/xsession
 bin/fbx-startx
 bin/fbx-stopx
 bin/files
@@ -27,6 +26,7 @@ bin/freebsdx-health
 bin/freebsdx-verify
 bin/gpudemo
 bin/imageviewer
+bin/installer
 bin/lockscreen
 bin/mail
 bin/maps
@@ -39,9 +39,10 @@ bin/terminal
 bin/texteditor
 bin/videoplayer
 bin/weather
+bin/welcome
+bin/xarchive
 bin/xblued
 bin/xcrash-collect
-bin/xarchive
 bin/xfetch
 bin/xlog
 bin/xlogd
@@ -49,6 +50,8 @@ bin/xlogin
 bin/xmtp
 bin/xpkg
 bin/xrecord
+bin/xscreenshot
+bin/xsession
 bin/xsessiond
 bin/xshell
 bin/xwayland-bridge
@@ -57,6 +60,7 @@ etc/newsyslog.conf.d/freebsdx.conf
 etc/rc.d/xblued
 etc/rc.d/xsessiond
 etc/syslog.d/freebsdx.conf
+include/freebsdx/shared/icons.h
 include/freebsdx/shared/logger.h
 include/freebsdx/shared/protocol.h
 include/freebsdx/shared/protocol/app_settings.h
@@ -72,6 +76,7 @@ include/freebsdx/shared/protocol/media_folder.h
 include/freebsdx/shared/protocol/network.h
 include/freebsdx/shared/protocol/power.h
 include/freebsdx/shared/protocol/security.h
+include/freebsdx/shared/protocol/sticks.h
 include/freebsdx/shared/protocol/system.h
 include/freebsdx/xkit/a11y_phrasing.h
 include/freebsdx/xkit/animation.h
@@ -94,6 +99,7 @@ include/freebsdx/xkit/keychain.h
 include/freebsdx/xkit/layout.h
 include/freebsdx/xkit/lent_buffers.h
 include/freebsdx/xkit/list_view.h
+include/freebsdx/xkit/local_time.h
 include/freebsdx/xkit/media_file.h
 include/freebsdx/xkit/media_folder.h
 include/freebsdx/xkit/menu.h
@@ -104,6 +110,7 @@ include/freebsdx/xkit/print.h
 include/freebsdx/xkit/print_pdf.h
 include/freebsdx/xkit/render_node.h
 include/freebsdx/xkit/shared_image.h
+include/freebsdx/xkit/sign_in.h
 include/freebsdx/xkit/signal.h
 include/freebsdx/xkit/syntax.h
 include/freebsdx/xkit/tab_model.h
@@ -112,16 +119,19 @@ include/freebsdx/xkit/text_call.h
 include/freebsdx/xkit/text_edit.h
 include/freebsdx/xkit/theme.h
 include/freebsdx/xkit/time_stretch.h
+include/freebsdx/xkit/title_bar.h
 include/freebsdx/xkit/toast.h
 include/freebsdx/xkit/touch_router.h
 include/freebsdx/xkit/translator.h
 include/freebsdx/xkit/tray_icon.h
 include/freebsdx/xkit/video_decoder.h
 include/freebsdx/xkit/video_surface.h
+include/freebsdx/xkit/web_data.h
 include/freebsdx/xkit/widget.h
 include/freebsdx/xkit/xbus_client.h
 include/freebsdx/xrender/display_list.h
 include/freebsdx/xrender/entity.h
+include/freebsdx/xrender/exif_orientation.h
 include/freebsdx/xrender/font_atlas.h
 include/freebsdx/xrender/font_manager.h
 include/freebsdx/xrender/image_decoder.h
@@ -138,10 +148,15 @@ lib/libfreebsdx-ui.so
 lib/libfreebsdx-ui.so.1
 lib/libfreebsdx-ui.so.1.0.0
 libdata/pkgconfig/freebsdx-ui.pc
+libexec/freebsdx-session
+libexec/freebsdx-update
+libexec/xinstalld
 share/freebsdx/apps/AppManager.xapp/Resources/icon.svg
 share/freebsdx/apps/AppManager.xapp/manifest.json
 share/freebsdx/apps/Archive.xapp/Resources/icon.svg
 share/freebsdx/apps/Archive.xapp/manifest.json
+share/freebsdx/apps/Assistant.xapp/Resources/icon.svg
+share/freebsdx/apps/Assistant.xapp/manifest.json
 share/freebsdx/apps/Browser.xapp/Resources/icon.svg
 share/freebsdx/apps/Browser.xapp/manifest.json
 share/freebsdx/apps/Calculator.xapp/Resources/icon.svg
@@ -168,6 +183,8 @@ share/freebsdx/apps/GpuDemo.xapp/Resources/icon.svg
 share/freebsdx/apps/GpuDemo.xapp/manifest.json
 share/freebsdx/apps/ImageViewer.xapp/Resources/icon.svg
 share/freebsdx/apps/ImageViewer.xapp/manifest.json
+share/freebsdx/apps/Installer.xapp/Resources/icon.svg
+share/freebsdx/apps/Installer.xapp/manifest.json
 share/freebsdx/apps/Mail.xapp/Resources/icon.svg
 share/freebsdx/apps/Mail.xapp/manifest.json
 share/freebsdx/apps/Maps.xapp/Resources/icon.svg
@@ -190,6 +207,17 @@ share/freebsdx/apps/VideoPlayer.xapp/Resources/icon.svg
 share/freebsdx/apps/VideoPlayer.xapp/manifest.json
 share/freebsdx/apps/Weather.xapp/Resources/icon.svg
 share/freebsdx/apps/Weather.xapp/manifest.json
+share/freebsdx/apps/Welcome.xapp/Resources/icon.svg
+share/freebsdx/apps/Welcome.xapp/manifest.json
+share/freebsdx/faces/cat.png
+share/freebsdx/faces/cup.png
+share/freebsdx/faces/flower.png
+share/freebsdx/faces/mountain.png
+share/freebsdx/faces/rocket.png
+share/freebsdx/faces/tree.png
+share/freebsdx/fonts/NanumGothic.ttf
+share/freebsdx/fonts/NanumGothicBold.ttf
+share/freebsdx/fonts/OFL.txt
 share/freebsdx/freebsdx.p/blit.frag.spv
 share/freebsdx/freebsdx.p/blit.vert.spv
 share/freebsdx/freebsdx.p/blur_h.frag.spv
@@ -214,4 +242,9 @@ share/freebsdx/freebsdx.p/ui_solid.frag.spv
 share/freebsdx/freebsdx.p/ui_solid.vert.spv
 share/freebsdx/freebsdx.p/ui_text.frag.spv
 share/freebsdx/freebsdx.p/ui_text.vert.spv
+share/freebsdx/hanja.txt
+share/freebsdx/locale/ko.lang
+share/freebsdx/x-hangul/OFL.txt
+share/freebsdx/x-hangul/XHangul-Bold.ttf
+share/freebsdx/x-hangul/XHangul-Regular.ttf
 @dir(root,wheel,0700) /var/db/xblued

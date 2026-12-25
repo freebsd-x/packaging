@@ -172,6 +172,12 @@ packaging/ports/update.sh      # pin origin/main of every repo, set versions,
 Only pushed commits can be fetched, so `update.sh` pins `origin/main` and
 names any repo with commits not pushed yet.
 
+The port's `pkg-plist` names every file it packages; one that isn't there is
+left out without a word. `mkpkg.sh` says when its package and that list differ,
+and `ports/plist.sh PKG` rewrites the list from the package. What is done after
+installing (the sign-in screen's account, the log, the font cache) is the
+port's `pkg-install`, which `mkpkg.sh` uses too.
+
 Build them with poudriere, using `ports/` as an overlay:
 
 ```sh

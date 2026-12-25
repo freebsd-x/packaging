@@ -35,6 +35,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 PREFIX=/usr/local
 NAME=freebsd-x
+PORT="$HERE/ports/x11-wm/freebsd-x"
 
 BUILD="$ROOT/out"
 OUTDIR="$HERE/dist"
@@ -193,6 +194,10 @@ make_pkg() {
          "$(grep -c '^/' "$WORK/plist.$1") files)"
 }
 
+# script FILE — what the port does after installing or removing, for this package too
+# (all but the lines up to the one that asks when it's run).
+script() { sed '1,/|| exit 0$/d' "$PORT/$1"; }
+
 # manifest_head NAME COMMENT — the fields both packages share.
 manifest_head() {
     cat <<EOF
@@ -236,29 +241,10 @@ EOF
 }
 scripts: {
   post-install: <<EOS
-# The system log's file (syslogd writes only to one that's there), then syslogd
-# reads its new rule.
-[ -e /var/log/freebsdx.log ] || install -m 640 -o root -g wheel /dev/null /var/log/freebsdx.log
-service syslogd status >/dev/null 2>&1 && service syslogd reload >/dev/null 2>&1 || true
-# The sign-in screen's own account (xsessiond_desktop="YES"): no password, no
-# shell, a system uid (under 1000, so it's never listed as a person), its folder;
-# in video (the GPU's nodes are root:video).
-if ! pw usershow xgreeter >/dev/null 2>&1; then
-    for id in \$(jot 100 900); do
-        pw usershow -u \$id >/dev/null 2>&1 || pw groupshow -g \$id >/dev/null 2>&1 || break
-    done
-    pw groupadd -n xgreeter -g \$id >/dev/null 2>&1 &&
-    pw useradd -n xgreeter -u \$id -g xgreeter -G video -c "FreeBSD-X sign-in screen" \
-        -d /var/db/xgreeter -s /usr/sbin/nologin -w no >/dev/null 2>&1
-fi
-pw usershow xgreeter >/dev/null 2>&1 && install -d -o xgreeter -g xgreeter -m 700 /var/db/xgreeter
-# The system's font cache, up to date: where it isn't, each account's first
-# start (a new person's, the sign-in screen's) reads every font folder itself,
-# about 1.5 s more before the taskbar is drawn.
-fc-cache -s >/dev/null 2>&1 || true
+$(script pkg-install)
 EOS
   post-deinstall: <<EOS
-service syslogd status >/dev/null 2>&1 && service syslogd reload >/dev/null 2>&1 || true
+$(script pkg-deinstall)
 EOS
 }
 messages: [ { message: <<EOM
@@ -275,6 +261,10 @@ EOM
 EOF
 } > "$WORK/manifest.$NAME"
 make_pkg "$NAME" "$STAGE" "$WORK/manifest.$NAME"
+
+# The port has its file list written out: a file missing there is silently left out of the
+# port's package. (ports/plist.sh rewrites it.)
+sh "$HERE/ports/plist.sh" -c "$OUTDIR/$NAME-$VERSION.pkg" || true
 
 if [ "$DEBUGPKG" -eq 1 ]; then
     {
