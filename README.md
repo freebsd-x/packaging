@@ -11,8 +11,10 @@ release bundles and boot images. Developer and test tools live in
 | `install.sh`  | root   | Installs or upgrades the packages, sets up the services; `-u` removes them |
 | `mkrepo.sh`   | you    | Builds a signed pkg repository from `dist/`, so machines install and upgrade with `pkg` |
 | `release.sh`  | you    | Packs every app as an `.xpkg` bundle, signs them, writes `catalog.json` |
-| `make-iso.sh` | root   | Builds a bootable FreeBSD-X ISO |
-| `make-usb.sh` | root   | Builds a USB image from the ISO's staged root |
+| `make-live.sh` | you   | Builds a USB stick image that starts FreeBSD-X, nothing installed |
+| `test-live.sh` | root  | Starts such an image in a virtual machine and signs in |
+| `make-iso.sh` | root   | Old (FreeBSD 15.0): builds a bootable ISO; `make-live.sh` replaces it |
+| `make-usb.sh` | root   | Old: builds a USB image from the ISO's staged root |
 | `ports/`      | —      | The FreeBSD ports: `x11-wm/freebsd-x`, `graphics/freebsd-x-kmod`; `ports/update.sh` pins them |
 
 Trying it on a machine other than the development laptop:
@@ -128,6 +130,22 @@ stays your choice.
 - **Versioned to sort correctly.** The version is
   `0.1.<__FreeBSD_version>.<commit date>`, so both a kernel upgrade and a newer
   commit count as upgrades.
+
+## A live USB stick
+
+```sh
+packaging/make-live.sh -i FreeBSD-15.2-RELEASE-amd64-memstick.img -w /new/folder
+sudo dd if=/new/folder/FreeBSD-X-live.img of=/dev/daX bs=1m conv=sync   # erases the stick
+```
+
+It starts FreeBSD-X from the stick, on a computer with UEFI, and installs
+nothing. Sign in as `live`, password `live`. It draws without the graphics
+chip, so it is slower than an installed desktop. The base system comes from
+FreeBSD's installer image, everything else from `dist/` and pkg's cache.
+
+To test it: make the image with `-T`, then
+`sudo sh packaging/test-live.sh image.img /new/results`. That starts it in a
+virtual machine, signs in, and keeps pictures and logs.
 
 ## Ports
 
