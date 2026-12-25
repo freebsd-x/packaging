@@ -208,12 +208,16 @@ say() { echo; echo "LIVE: $*"; }
 # whose, program
 wait_for() { i=0; while ! pgrep -u "$1" -x "$2" > /dev/null && [ $i -lt 60 ]; do sleep 1; i=$((i + 1)); done; pgrep -u "$1" -x "$2" > /dev/null; }
 say up
-# test-install.sh's own disk and no other, ever: this erases it. In bhyve, 20 GB to the
-# byte, the serial number that test gives it, and nothing on it (the first MB all zeros).
+# test-installer.sh's own disk and no other, ever: this erases it. In bhyve, 20 GB to the
+# byte, the serial number that test gives it, and on it nothing (the first MB all zeros), or
+# only what that test puts there to look like a disk Windows had: its two kinds of
+# partition and not a byte in the one for files.
+nothing_in() { [ -z "$(dd if="/dev/$1" bs=1m count=1 2>/dev/null | tr -d '\0' | head -c 1)" ]; }
 test_disk() {
     [ "$(sysctl -n kern.vm_guest)" = bhyve ] && [ -e /dev/nda0 ] &&
-        [ "$(diskinfo nda0 | cut -f3)" = 21474836480 ] && [ "$(diskinfo -s nda0)" = FBXTRYDISK ] &&
-        [ -z "$(dd if=/dev/nda0 bs=1m count=1 2>/dev/null | tr -d '\0' | head -c 1)" ]
+        [ "$(diskinfo nda0 | cut -f3)" = 21474836480 ] && [ "$(diskinfo -s nda0)" = FBXTRYDISK ] || return 1
+    nothing_in nda0 && return 0
+    [ "$(gpart show nda0 | awk '$1 != "=>" && $3 ~ /^[0-9]+$/ { printf "%s ", $4 }')" = "ms-reserved ms-basic-data " ] && nothing_in nda0p2
 }
 # FreeBSD-X onto it, with the helper the installer app uses, and into it a script that
 # tells how it goes there (the installer itself puts nothing for tests in).
@@ -239,6 +243,7 @@ fi
 wait_for live xshell && say "desktop by itself ok (${i}s)" || say "FAIL desktop by itself"
 grep -q "sign-in screen started" /var/log/freebsdx.log && say "FAIL a sign-in screen came first"
 sleep 12; say "wait: desktop"; sleep 8
+pgrep -u live -x installer > /dev/null || say "FAIL the Installer did not open by itself"
 pgrep -u live -x xshell > /dev/null || say "FAIL desktop went away"
 su -m live -c "env HOME=/home/live XDG_RUNTIME_DIR=/var/run/xdg/live /usr/local/bin/xsession sign-out" || say "FAIL signing out"
 wait_for xgreeter freebsdx && say "sign-in screen ok (${i}s)" || say "FAIL sign-in screen"
@@ -256,11 +261,13 @@ say end; sleep 5; poweroff ) &
 EOF
     file etc/rc.local.installed 755 <<'EOF'
 #!/bin/sh
-# For test-install.sh only, put in by the test: how the installed system starts.
+# For test-installer.sh only, put in by the test: how the installed system starts.
 ( exec > /dev/ttyu0 2>&1 < /dev/null
 say() { echo; echo "LIVE: $*"; }
 wait_for() { i=0; while ! pgrep -u "$1" -x "$2" > /dev/null && [ $i -lt 90 ]; do sleep 1; i=$((i + 1)); done; pgrep -u "$1" -x "$2" > /dev/null; }
 say up
+say "clock $(date +%s)"
+[ -e /etc/wall_cmos_clock ] || say "FAIL the clock is not taken as local time, after Windows"
 wait_for xgreeter freebsdx && say "sign-in screen ok (${i}s)" || say "FAIL sign-in screen"
 grep -q "without a password" /var/log/freebsdx.log && say "FAIL somebody was signed in unasked"
 sleep 12; say "wait: sign-in"; sleep 5

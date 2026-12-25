@@ -4,9 +4,34 @@ FreeBSD-X has been tested on one laptop (Intel UHD 620). This is how to try it
 on another, ideally one with AMD graphics, and bring back what's needed to fix
 what doesn't work.
 
+There are two ways: a USB stick that installs FreeBSD-X by itself (new, and so
+far tried only in a virtual machine), or the package on a FreeBSD you install
+yourself.
+
+## From a USB stick
+
+1. Make the stick: `packaging/make-live.sh` (see the README), then `dd` the image
+   to a stick of 4 GB or more.
+2. Start the other machine from it (UEFI; turn Secure Boot off). The desktop
+   comes up by itself. Nothing on the machine is changed so far: look around.
+3. "Install FreeBSD-X" asks for the language and keyboard, the disk, your name
+   and password, and the time zone, then shows one page with the disk that will
+   be erased. After it's done, restart and take the stick out.
+
+What to know before trying it on a machine that matters:
+
+- It takes the **whole disk**. Nothing else on it survives.
+- An old BIOS can't start the stick (UEFI only).
+- The installed system draws without the graphics chip, as the stick does: it
+  works, slower. Add the chip's driver afterwards as in step 2 of "Set it up"
+  below (for AMD that needs a network).
+- Newer Intel Wi-Fi cards have no firmware on the stick: use a cable for those.
+
+Then go on at "What to try".
+
 ## What to take
 
-From this machine's `packaging/dist/`:
+For the other way, from this machine's `packaging/dist/`:
 
 - `freebsd-x-<version>.pkg`: the desktop (built by `mkpkg.sh`);
 - `freebsd-x-kmod-<version>.pkg`: the xdrm driver, for Intel graphics only.

@@ -132,22 +132,31 @@ stays your choice.
   `0.1.<__FreeBSD_version>.<commit date>`, so both a kernel upgrade and a newer
   commit count as upgrades.
 
-## A live USB stick
+## A live USB stick, and installing from it
 
 ```sh
 packaging/make-live.sh -i FreeBSD-15.2-RELEASE-amd64-memstick.img -w /new/folder
 sudo dd if=/new/folder/FreeBSD-X-live.img of=/dev/daX bs=1m conv=sync   # erases the stick
 ```
 
-It starts FreeBSD-X from the stick, on a computer with UEFI, and installs
-nothing. The desktop starts by itself, as `live`
-(password `live`, should anything ask). It draws without the graphics
-chip, so it is slower than an installed desktop. The base system comes from
-FreeBSD's installer image, everything else from `dist/` and pkg's cache.
+It starts FreeBSD-X from the stick, on a computer with UEFI. The desktop starts by
+itself, as `live` (password `live`, should anything ask), and changes nothing on
+the computer. It draws without the graphics chip, so it is slower than an
+installed desktop. "Install FreeBSD-X" there puts it on a disk, from the packages
+the stick carries (no network needed): the whole disk, after one page that says
+what will be erased. The base system comes from FreeBSD's installer image,
+everything else from `dist/` and pkg's cache; the image is about 3 GB.
 
-To test it: make the image with `-T`, then
-`sudo sh packaging/test-live.sh image.img /new/results`. That starts it in a
-virtual machine, signs out and in, and keeps pictures and logs.
+To test it, make the image with `-T` and then, each in a virtual machine (bhyve,
+so as root), with pictures and logs kept:
+
+```sh
+sudo sh packaging/test-live.sh image.img /new/results        # starts, signs out and in
+sudo sh packaging/test-installer.sh image.img /new/results   # installs, starts from the disk, signs in
+```
+
+A `-T` image installs by itself, without asking, onto the test's own made-up disk
+and no other: it is for these tests, never for a stick.
 
 ## A release
 

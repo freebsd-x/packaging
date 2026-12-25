@@ -1,0 +1,79 @@
+#!/bin/sh
+# packaging/test-installer.sh — a whole installation in a virtual machine (root: bhyve):
+# start from a live image, put FreeBSD-X on an empty made-up disk with the installer's
+# root helper (xinstalld; its pages have their own test, e2e `installer`), take the stick
+# away, start from the disk, and sign in. No network, no disk of this computer's.
+#   sudo sh packaging/test-installer.sh image outdir
+# The image must be made with make-live.sh -T. Such an image installs by itself only in
+# bhyve, and only onto the disk made here: 20 GB, with the serial number below.
+# In outdir: result.log, pictures, serial-1.log and serial-2.log. Needs edk2-bhyve and
+# about 10 GB for a while.
+set -u
+IMG=${1:?image} OUT=${2:?outdir}
+HERE=$(cd "$(dirname "$0")" && pwd)
+SNAP=${VNCSNAP:-$HERE/../kernel/xdrm/vmtest/vncsnap.py}
+FW=/usr/local/share/uefi-firmware/BHYVE_UEFI.fd
+NAME=fbxinst VNC=127.0.0.1:5979 SERIAL=FBXTRYDISK
+[ "$(id -u)" -eq 0 ] || { echo "run as root: sudo sh $0 $*" >&2; exit 1; }
+for f in "$IMG" "$FW" "$SNAP"; do [ -f "$f" ] || { echo "missing $f" >&2; exit 1; }; done
+[ ! -e "$OUT" ] || { echo "$OUT is there already; give a new folder" >&2; exit 1; }
+kldstat -q -m vmm || kldload vmm || exit 1
+mkdir -p "$OUT"
+say() { echo "$*" | tee -a "$OUT/result.log"; }
+say "=> $(date): $IMG"
+# The disk as Windows leaves one (its reserved partition, and files), and the machine's clock
+# in local time as Windows keeps it (bhyve's way without -u): the installed system must
+# take the clock so, and show the right time with no network.
+cp "$IMG" "$OUT/stick.raw" && truncate -s +2G "$OUT/stick.raw" && truncate -s 20G "$OUT/disk.raw" || exit 1
+md=$(mdconfig -f "$OUT/disk.raw") || exit 1
+gpart create -s gpt "$md" > /dev/null && gpart add -t ms-reserved -s 16M "$md" > /dev/null &&
+    gpart add -t ms-basic-data -s 1G "$md" > /dev/null
+made=$?
+mdconfig -d -u "$md"
+[ $made -eq 0 ] || { echo "the made-up disk could not be partitioned" >&2; exit 1; }
+VM=
+trap '[ -n "$VM" ] && kill $VM 2>/dev/null; bhyvectl --destroy --vm=$NAME 2>/dev/null; rm -f "$OUT/stick.raw" "$OUT/disk.raw"; chown -R "$(stat -f %u "$IMG")" "$OUT"' EXIT
+start() {	# serial log, disks
+    LOG=$OUT/$1; shift
+    bhyvectl --destroy --vm=$NAME 2>/dev/null
+    bhyve -c 4 -m 3G -H -w -A -s 0,hostbridge "$@" -s 29,fbuf,tcp=$VNC,w=1280,h=800 -s 30,xhci,tablet \
+        -s 31,lpc -l com1,stdio -l bootrom,$FW $NAME > "$LOG" 2>&1 < /dev/null &
+    VM=$!
+}
+snap() { python3 "$SNAP" $VNC "$OUT/$1.png" 2>> "$OUT/snap.err" && say "   picture $1.png"; }
+wait_for() {	# marker, seconds
+    i=0
+    while [ $i -lt "$2" ]; do
+        grep -q "LIVE: $1" "$LOG" && return 0
+        kill -0 $VM 2>/dev/null || return 1
+        sleep 1; i=$((i + 1))
+    done
+    return 1
+}
+off() { i=0; while kill -0 $VM 2>/dev/null && [ $i -lt "$1" ]; do sleep 1; i=$((i + 1)); done; kill $VM 2>/dev/null; wait $VM 2>/dev/null; VM=; }
+tell() { grep 'LIVE:' "$LOG" | tr -d '\r' | tee -a "$OUT/result.log"; }
+
+say "=> installing, from the stick"
+start serial-1.log -s 4,virtio-blk,"$OUT/stick.raw" -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
+wait_for "wait: desktop" 150 && snap 1-stick
+wait_for "install " 900 || say "the installation did not end in 15 minutes"
+off 60
+tell
+grep -q "LIVE: install ok" "$LOG" || { say FAIL; exit 1; }
+
+say "=> from the disk alone"
+start serial-2.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
+if wait_for "clock " 200; then
+    there=$(grep 'LIVE: clock ' "$LOG" | tr -d '\r' | awk '{ print $3; exit }'); here=$(date +%s)
+    off_by=$((there - here)); [ $off_by -ge 0 ] || off_by=$((-off_by))
+    [ $off_by -lt 120 ] && say "the clock is right (${off_by}s off)" || { say "LIVE: FAIL the clock is ${off_by}s off"; echo "LIVE: FAIL the clock" >> "$LOG"; }
+fi
+wait_for "wait: sign-in" 200 || say "no word that the sign-in screen is up"
+snap 2-sign-in
+python3 "$HERE/test-live-type.py" $VNC trythis 2>> "$OUT/snap.err"
+wait_for "wait: signed-in" 90 || say "no word that somebody signed in"
+snap 3-signed-in
+wait_for end 60 || snap 4-late
+off 60
+tell
+if grep -q "LIVE: desktop ok" "$LOG" && ! grep -q "LIVE: FAIL" "$LOG"; then say PASS; else say FAIL; exit 1; fi
