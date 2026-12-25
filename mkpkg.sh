@@ -131,6 +131,9 @@ install -m 644 "$SRC/core/xserver/syslog/newsyslog-freebsdx.conf" "$P/etc/newsys
 # xblued keeps its pairings here (root only).
 install -d -m 700 "$STAGE/var/db/xblued"
 
+[ -x "$P/sbin/newfs_xtfs" ] ||
+    die "no newfs_xtfs in the build: clone github.com/freebsd-x/xtfs to $SRC/kernel/xtfs, then meson setup --reconfigure $BUILD"
+
 # Smoke tests are test tools, not part of the desktop.
 rm -f "$P"/bin/freebsdx-*-smoke
 
