@@ -19,6 +19,10 @@
 # A desktop started with fbx-startx is left alone: stop it and run the printed
 # command.
 #
+# Before anything changes, the system as it is is kept as a ZFS boot environment,
+# freebsdx-<installed version>: choose it in the boot menu ("Boot Environment")
+# to go back. The newest three are kept. Personal files are not part of it.
+#
 # The kmod package only puts the xdrm modules in /boot/modules: nothing is
 # loaded and no boot setting changes. It is refused unless it was built for
 # the running kernel.
@@ -159,6 +163,32 @@ for f in "$@"; do
 done
 # shellcheck disable=SC2086  # names, one word each
 [ -z "$need" ] || run pkg install -y -A $need
+
+# A way back, as the desktop's own updates make (freebsdx-update). Nothing here
+# stops an install: a full disk mustn't keep a fix out.
+# The desktop has to be in it: /usr/local can be a dataset of its own.
+restore_point() {
+    old=$(pkg query %v "$NAME" 2>/dev/null) && [ -n "$old" ] || return 0
+    bectl check >/dev/null 2>&1 || return 0                      # not on ZFS
+    [ "$(df / | awk 'NR==2 { print $1 }')" = "$(df "$PREFIX" | awk 'NR==2 { print $1 }')" ] || return 0
+    be="freebsdx-$old"
+    if bectl list -H 2>/dev/null | cut -f1 | grep -qxF "$be"; then
+        echo "=> To go back: $be, in the boot menu (kept already)"
+        return 0
+    fi
+    if run bectl create "$be"; then
+        [ "$DRY" -eq 1 ] || echo "=> To go back: $be, in the boot menu"
+    else
+        echo "=> Warning: the system as it is could not be kept (bectl create): no way back" >&2
+        return 0
+    fi
+    # Only ones named so, and never the one in use or chosen for the next start.
+    bectl list -H 2>/dev/null |
+        awk -F '\t' '$1 ~ /^freebsdx-[0-9][0-9.]*$/ && $2 == "-" { print $NF "\t" $1 }' |
+        sort -r | tail -n +4 | cut -f2 |
+        while read -r be; do run bectl destroy "$be" || true; done
+}
+restore_point
 
 # One pkg add for all of them: it takes a dependency (freebsd-x for -dbg) from
 # the same folder if it is there. -f replaces an installed version, same or not.

@@ -35,7 +35,12 @@ directly. The version is the project's plus a timestamp
 (`1.0.0.202612150700`), so each snapshot is an upgrade of the last. `-V` sets
 it.
 
-`install.sh` installs with `pkg add`. pkg tracks every file, so upgrades and
+`install.sh` first keeps the system as it is, on ZFS: a boot environment named
+`freebsdx-<installed version>`, the newest three of them. If an update goes
+wrong, choose it under "Boot Environment" in the boot menu. Personal files
+(`/home`) are not part of it, so they stay as they are.
+
+It then installs with `pkg add`. pkg tracks every file, so upgrades and
 removal are clean, and it fetches missing dependencies. Then it:
 
 - enables `xsessiond` and `xblued` in `rc.conf`;
