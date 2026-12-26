@@ -1,0 +1,169 @@
+#!/bin/sh
+# packaging/mksources.sh — the source code that must go with a release.
+#
+#   packaging/mksources.sh -r pkgdir -o outdir [-c cachedir] [-n]
+#
+#   -r  the packages (as for mkrelease.sh)
+#   -o  where to put it; it must be new or empty
+#   -c  keep downloads here, for the next time (default: outdir's, removed at the end)
+#   -n  only say what would be fetched, and how much
+#
+# Whoever passes on a program under the GPL, LGPL, MPL, CDDL or GFDL must pass on its
+# source. For each such package from the ports collection: the port as it was at the
+# commit the package was built from (its Makefile and patches), and the archives its
+# distinfo names, each checked against the SHA256 there. FreeBSD's own packages (ZFS,
+# diff3…) are not fetched here: SOURCES.txt names the release their source is in.
+#
+# outdir gets freebsd-x-sources.tar[.aa, .ab…] and SOURCES.txt. Nothing is published.
+set -eu
+
+PKGS= OUT= CACHE= LIST=0
+while getopts r:o:c:n o; do
+    case $o in
+        r) PKGS=$OPTARG ;; o) OUT=$OPTARG ;; c) CACHE=$OPTARG ;; n) LIST=1 ;;
+        *) sed -n '2,/^set -eu/{/^set/d;s/^# \{0,1\}//p;}' "$0"; exit 2 ;;
+    esac
+done
+die() { echo "mksources: $*" >&2; exit 1; }
+
+COPYLEFT='GPL|MPL|CDDL|GFDL|EUPL|EPL'
+PORTS=https://github.com/freebsd/freebsd-ports.git
+# (http, as the ports do: it has no certificate of its name. What counts is the SHA256, and
+# that comes with the ports, over https.)
+DIST=http://distcache.FreeBSD.org/ports-distfiles
+MAX=1900    # MiB in one file: GitHub takes less than 2 GiB
+
+[ -n "$PKGS" ] && [ -d "$PKGS" ] || die "which packages? (-r)"
+[ -n "$OUT" ] || die "where to? (-o)"
+[ ! -e "$OUT" ] || [ -z "$(ls -A "$OUT")" ] || die "$OUT is not empty"
+mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
+WORK=$(mktemp -d "$OUT/.work.XXXXXX"); trap 'rm -rf "$WORK"' EXIT
+[ -n "$CACHE" ] || CACHE=$WORK/cache
+mkdir -p "$CACHE/distfiles"; CACHE=$(cd "$CACHE" && pwd)
+
+# ── Which packages ────────────────────────────────────────────────────────────
+echo "=> reading the packages' licences"
+find "$PKGS" -maxdepth 1 -name '*.pkg' ! -name data.pkg ! -name packagesite.pkg -print0 |
+    xargs -0 -P 4 -n 25 sh -c '
+        exec > "$(mktemp "$0.XXXXXX")"      # (each its own: lines written side by side run together)
+        for f; do
+            lic=$(pkg query -F "$f" %L | sort | tr "\n" " ")
+            commit=$(pkg query -F "$f" "%At=%Av" | sed -n "s/^port_git_hash=//p")
+            pkg query -F "$f" "%n|%v|%o|${commit:--}|$lic" || echo "unreadable|$f|||"
+        done' "$WORK/part"
+cat "$WORK"/part.* | sort > "$WORK/all"
+[ -s "$WORK/all" ] || die "no packages in $PKGS"
+! awk -F'|' 'NF != 5' "$WORK/all" | grep . >&2 || die "can't make out these packages"
+[ "$(wc -l < "$WORK/all")" -eq "$(find "$PKGS" -maxdepth 1 -name '*.pkg' ! -name data.pkg ! -name packagesite.pkg | wc -l)" ] || die "not every package was read"
+! grep '^unreadable|' "$WORK/all" >&2 || die "a package can't be read"
+! grep '|$' "$WORK/all" | grep -v '^freebsd-x' >&2 || die "packages without a licence"
+awk -F'|' -v l="$COPYLEFT" '$5 ~ l' "$WORK/all" > "$WORK/copyleft"
+grep '|base/' "$WORK/copyleft" > "$WORK/base" || true
+grep -v '|base/' "$WORK/copyleft" > "$WORK/ports" || true
+[ -s "$WORK/ports" ] || die "no package here needs its source: is $PKGS the right folder?"
+! awk -F'|' '$4 == "-"' "$WORK/ports" | grep . >&2 || die "packages that don't say their ports commit"
+echo "   $(wc -l < "$WORK/all" | tr -d ' ') packages; $(wc -l < "$WORK/ports" | tr -d ' ') from ports need their source, $(wc -l < "$WORK/base" | tr -d ' ') from FreeBSD itself"
+
+# ── The ports, as they were ───────────────────────────────────────────────────
+echo "=> the ports at the packages' commits"
+[ -d "$CACHE/ports.git" ] || {
+    git init -q --bare "$CACHE/ports.git"
+    git -C "$CACHE/ports.git" remote add origin "$PORTS"
+    git -C "$CACHE/ports.git" config remote.origin.promisor true
+    git -C "$CACHE/ports.git" config remote.origin.partialclonefilter blob:none
+}
+P="git -C $CACHE/ports.git"
+cut -d'|' -f4 "$WORK/ports" | sort -u > "$WORK/commits"
+# (only what each commit lists; the files wanted come below)
+xargs $P fetch -q --no-tags --depth 1 --filter=blob:none origin < "$WORK/commits" || die "can't fetch the ports"
+S=$WORK/freebsd-x-sources; mkdir -p "$S/ports" "$S/distfiles"
+bring() {   # "commit origin" lines: those ports' files, in one go (one by one takes minutes)
+    while read -r c o; do $P ls-tree -r --format='%(objectname)' "$c" "$o/"; done | sort -u |
+        $P fetch -q --no-tags --no-write-fetch-head --filter=blob:none --stdin origin || die "can't fetch the ports' files"
+}
+awk -F'|' '{ print $4, $3 }' "$WORK/ports" | sort -u | bring
+take() {    # commit origin: the port's folder, into ports/<commit>/<origin>
+    d=$S/ports/$(echo "$1" | cut -c1-12)
+    [ ! -d "$d/$2" ] || return 0
+    mkdir -p "$d"
+    $P archive --prefix="$2/" "$1:$2" > "$WORK/port.tar" || die "no $2 in ports at $1"
+    tar -xf "$WORK/port.tar" -C "$d"
+}
+: > "$WORK/files"
+while IFS='|' read -r name version origin commit lic; do
+    take "$commit" "$origin"
+    dir=$S/ports/$(echo "$commit" | cut -c1-12)
+    info=$dir/$origin/distinfo
+    # A port made from another one (MASTERDIR, or a file of its included) has that one's too.
+    for m in $(sed -n -e 's|^MASTERDIR[?:]*=[[:space:]]*${\.CURDIR[^}]*}/||p' \
+                   -e 's|^\.include "${\.CURDIR[^}]*}/\(\.\./.*\)/[^/]*"|\1|p' "$dir/$origin/Makefile"); do
+        case $m in
+            ../../*/*) m=${m#../../} ;;
+            ../*) m=${origin%/*}/${m#../} ;;
+            *) die "$origin: can't follow $m" ;;
+        esac
+        take "$commit" "$m"
+        [ -f "$info" ] || info=$dir/$m/distinfo
+    done
+    [ -f "$info" ] || die "$origin has no distinfo: which archives it is made from isn't known"
+    awk -v p="$name" '
+        /^SHA256 \(/ { f = $2; gsub(/[()]/, "", f); sum[f] = $4 }
+        /^SIZE \(/   { f = $2; gsub(/[()]/, "", f); print f "|" sum[f] "|" $4 "|" p }' "$info" >> "$WORK/files"
+done < "$WORK/ports"
+sort -u -t'|' -k1,3 "$WORK/files" > "$WORK/fetch"
+[ "$(cut -d'|' -f1 "$WORK/fetch" | sort | uniq -d | wc -l)" -eq 0 ] ||
+    { cut -d'|' -f1 "$WORK/fetch" | sort | uniq -d >&2; die "archives of one name and two contents"; }
+awk -F'|' '{ s += $3 } END { printf "   %d archives, %.0f MB\n", NR, s / 1e6 }' "$WORK/fetch"
+if [ $LIST -eq 1 ]; then
+    sort -t'|' -k3,3 -rn "$WORK/fetch" | awk -F'|' 'NR <= 15 { printf "   %6.1f MB  %s (%s)\n", $3 / 1e6, $1, $4 }'
+    exit 0
+fi
+
+# ── The archives ──────────────────────────────────────────────────────────────
+echo "=> the archives"
+cat > "$WORK/get" <<'G'
+f=$1 want=$2 to=$3/distfiles/$1
+have() { [ -f "$1" ] && [ "$(sha256 -q "$1")" = "$want" ]; }
+have "$to" && exit 0
+mkdir -p "$(dirname "$to")"
+for try in 1 2 3; do
+    curl -fsL --retry 2 --connect-timeout 20 -o "$to.part" "$4/$f" && have "$to.part" &&
+        { mv "$to.part" "$to"; exit 0; }
+done
+rm -f "$to.part"; echo "$f" >> "$5"
+G
+: > "$WORK/failed"
+while IFS='|' read -r f sum size who; do printf '%s\0%s\0' "$f" "$sum"; done < "$WORK/fetch" |
+    xargs -0 -P 4 -n 2 sh -c 'sh "$1" "$5" "$6" "$2" "$3" "$4"' _ "$WORK/get" "$CACHE" "$DIST" "$WORK/failed"
+[ ! -s "$WORK/failed" ] || { cat "$WORK/failed" >&2; die "not there, or not what distinfo says (run it again with -c to go on)"; }
+while IFS='|' read -r f rest; do
+    mkdir -p "$S/distfiles/$(dirname "$f")"
+    ln "$CACHE/distfiles/$f" "$S/distfiles/$f" 2>/dev/null || cp "$CACHE/distfiles/$f" "$S/distfiles/$f"
+done < "$WORK/fetch"
+
+# ── What it is, and one file of it ────────────────────────────────────────────
+base=$(awk -F'|' '{ print $2 }' "$WORK/base" | sort -u | tr '\n' ' ')
+{
+    cat <<T
+The source code of the programs on this stick that are under the GNU GPL or LGPL, the
+MPL, the CDDL or the GFDL. freebsd-x-sources.tar holds, for each package below:
+
+  ports/<commit>/<origin>   how FreeBSD builds it: the Makefile and FreeBSD's patches
+  distfiles/                the archives its authors published (names in the port's distinfo)
+
+To build one: get the FreeBSD ports tree at that commit (https://git.FreeBSD.org/ports.git),
+put distfiles/ in /usr/ports/distfiles, and run "make" in the port's folder.
+FreeBSD-X's own source: https://github.com/freebsd-x
+
+T
+    awk -F'|' '{ printf "%s %s\n    %s at %s\n    %s\n", $1, $2, $3, $4, $5 }' "$WORK/ports"
+    if [ -s "$WORK/base" ]; then
+        printf '\nFrom FreeBSD itself (version %s): the source is src.txz of that release,\nhttps://download.FreeBSD.org/releases/, and https://git.FreeBSD.org/src.git\n\n' "${base% }"
+        awk -F'|' '{ printf "%s: %s\n", $1, $5 }' "$WORK/base"
+    fi
+} > "$S/SOURCES.txt"
+cp "$S/SOURCES.txt" "$OUT/"
+echo "=> freebsd-x-sources.tar"
+tar -cf - -C "$WORK" freebsd-x-sources | split -b ${MAX}m - "$OUT/freebsd-x-sources.tar."
+[ -e "$OUT/freebsd-x-sources.tar.ab" ] || mv "$OUT/freebsd-x-sources.tar.aa" "$OUT/freebsd-x-sources.tar"
+ls -lh "$OUT" | awk 'NR > 1 { print "   " $5 "  " $NF }'

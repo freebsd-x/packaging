@@ -1,7 +1,8 @@
 #!/bin/sh
 # packaging/mkrelease.sh — the files of a release, as a GitHub release holds them.
 #
-#   packaging/mkrelease.sh -r pkgdir -o outdir [-i image] [-s key] [-u url] [-m MiB]
+#   packaging/mkrelease.sh -r pkgdir -o outdir [-i image] [-s key] [-S sources]
+#       [-u url] [-m MiB]
 #
 #   -r  the packages (the folder make-live.sh fills on the stick:
 #       <work>/root/usr/local/share/freebsdx-live/packages)
@@ -9,6 +10,8 @@
 #   -i  the live image (make-live.sh's), to go with them, compressed
 #   -s  the private key to sign the catalogue with (RSA, PEM). Without one the release
 #       is for trying only: nothing tells a download from a forgery
+#   -S  the programs' source code (mksources.sh's folder, from the same packages). A signed
+#       release isn't made without it: the GPL and its like ask for it
 #   -u  where it will be served (default: the packaging repository's newest release)
 #   -m  the largest file, in MiB (default 1900: GitHub takes files under 2 GiB)
 #
@@ -17,27 +20,30 @@
 #   *.pkg, meta*, data.pkg, packagesite.pkg   a pkg repository (the catalogue signed)
 #   freebsd-x.conf, freebsd-x.pub             how pkg is told of it, and the key to check with
 #   freebsd-x-live.img.zst[.aa, .ab…]         the image; cat the parts together first
+#   freebsd-x-sources.tar[.aa, .ab…], SOURCES.txt   the source code, and what it's of
 #   SHA256SUMS
 # GitHub changes names with other letters than A-Z a-z 0-9 . - _ (a comma becomes a
 # dot), and the catalogue names each package's file: so they are renamed first.
 # Recovery's "reinstall" and `pkg` use it as it is: url .../releases/latest/download.
 set -eu
 
-PKGS= OUT= IMG= KEY= MAX=1900
+PKGS= OUT= IMG= KEY= SRC= MAX=1900
 URL=https://github.com/freebsd-x/packaging/releases/latest/download
-while getopts r:o:i:s:u:m: o; do
+while getopts r:o:i:s:S:u:m: o; do
     case $o in
         r) PKGS=$OPTARG ;; o) OUT=$OPTARG ;; i) IMG=$OPTARG ;; s) KEY=$OPTARG ;;
-        u) URL=$OPTARG ;; m) MAX=$OPTARG ;;
-        *) sed -n '2,24p' "$0" >&2; exit 2 ;;
+        S) SRC=$OPTARG ;; u) URL=$OPTARG ;; m) MAX=$OPTARG ;;
+        *) sed -n '2,/^set -eu/p' "$0" >&2; exit 2 ;;
     esac
 done
 die() { echo "mkrelease: $*" >&2; exit 1; }
 say() { echo "=> $*"; }
-[ -n "$PKGS" ] && [ -n "$OUT" ] || { sed -n '2,24p' "$0" >&2; exit 2; }
+[ -n "$PKGS" ] && [ -n "$OUT" ] || { sed -n '2,/^set -eu/p' "$0" >&2; exit 2; }
 [ -d "$PKGS" ] || die "no folder $PKGS"
 [ -z "$IMG" ] || [ -f "$IMG" ] || die "no image $IMG"
 [ -z "$KEY" ] || [ -f "$KEY" ] || die "no key $KEY"
+[ -z "$KEY" ] || [ -n "$SRC" ] || die "a release to publish needs the source code too: mksources.sh, then -S"
+[ -z "$SRC" ] || { [ -s "$SRC/SOURCES.txt" ] && ls "$SRC"/freebsd-x-sources.tar* > /dev/null 2>&1; } || die "no source code in $SRC (mksources.sh makes it)"
 mkdir -p "$OUT"
 [ -z "$(ls -A "$OUT")" ] || die "$OUT is not empty"
 OUT=$(cd "$OUT" && pwd)
@@ -96,6 +102,16 @@ bad = [p for p in (json.loads(l).get("repopath", "?") for l in sys.stdin if l.st
 if bad: sys.exit("mkrelease: the catalogue names files that are not there: " + " ".join(bad[:5]))
 ' "$OUT" || exit 1
 echo "   $got packages${KEY:+, signature good}"
+
+if [ -n "$SRC" ]; then
+    say "the source code"
+    # For these very packages (the licences are as in mksources.sh).
+    q rquery -a '%n %v|%o|%L' | awk -F'|' '$3 ~ /GPL|MPL|CDDL|GFDL|EUPL|EPL/ { print ($2 ~ /^base\// ? substr($1, 1, index($1, " ") - 1) ":" : $1) }' | sort -u > "$chk/need"
+    awk 'NR == FNR { have[$0] = 1; sub(/: .*/, ":"); have[$0] = 1; next } !($0 in have)' "$SRC/SOURCES.txt" "$chk/need" > "$chk/missing"
+    [ ! -s "$chk/missing" ] || { cat "$chk/missing" >&2; die "their source is not in $SRC: run mksources.sh for these packages"; }
+    cp "$SRC"/freebsd-x-sources.tar* "$SRC/SOURCES.txt" "$OUT/"
+    echo "   of $(wc -l < "$chk/need" | tr -d ' ') packages"
+fi
 
 if [ -n "$IMG" ]; then
     say "the image"

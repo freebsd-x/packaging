@@ -14,6 +14,7 @@ release bundles and boot images. Developer and test tools live in
 | `make-live.sh` | you   | Builds a USB stick image that starts FreeBSD-X, nothing installed |
 | `bios-loader.sh` | you | Builds the stick's loader for computers with a BIOS, from `/usr/src` (`make-live.sh` runs it) |
 | `mkrelease.sh` | you   | Makes a release's files (signed package repository, compressed image); publishes nothing |
+| `mksources.sh` | you   | Collects the source code a release must offer (GPL and the like), checked; publishes nothing |
 | `test-live.sh` | root  | Starts such an image in a virtual machine and signs in |
 | `test-bios.py` | you   | Starts such an image in QEMU, with a BIOS and with UEFI, and looks at the screen |
 | `ports/`      | —      | The FreeBSD ports: `x11-wm/freebsd-x`, `graphics/freebsd-x-kmod`; `ports/update.sh` pins them |
@@ -175,9 +176,15 @@ live image compressed and in parts under 2 GiB, and `SHA256SUMS`. It publishes
 nothing; uploading them is up to you.
 
 ```sh
+packaging/mksources.sh -r <work>/root/usr/local/share/freebsdx-live/packages -o sources/
 packaging/mkrelease.sh -r <work>/root/usr/local/share/freebsdx-live/packages \
-    -i freebsd-x-live.img -s /path/to/your/private.key -o release/
+    -i freebsd-x-live.img -S sources/ -s /path/to/your/private.key -o release/
 ```
+
+`mksources.sh` fetches the source code of the packages under the GPL, LGPL, MPL, CDDL
+and GFDL (some 670 MB): each port as it was when its package was built, with its patches,
+and its archives, checked against the port's checksums. Whoever passes on those programs
+must pass that on too, so a signed release isn't made without it.
 
 `<work>` is `make-live.sh`'s work folder. The key stays with you: never in a
 repository. Without `-s` the release is for trying only. A release has no folders
