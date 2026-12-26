@@ -388,7 +388,7 @@ echo what=check | run check
 # as sticks are. (The desktop opens a stick in /media before it asks for this.)
 FAT="mount_msdosfs -o nosuid -L C.UTF-8 -u 1001 -g 1001 -m 0644 -M 0755"      # (as xsessiond's disk.mount)
 gpart create -s mbr ada0 > /dev/null && gpart add -t fat32lba -s 1500M ada0 > /dev/null && gpart add -t fat32lba -s 64M ada0 > /dev/null &&
-    newfs_msdos -F 32 -L HOLIDAY /dev/ada0s1 > /dev/null && newfs_msdos -F 16 -L SMALL /dev/ada0s2 > /dev/null &&
+    newfs_msdos -F 32 -c 8 -L HOLIDAY /dev/ada0s1 > /dev/null && newfs_msdos -F 16 -L SMALL /dev/ada0s2 > /dev/null &&
     mkdir -p /media/ada0s1 /media/ada0s2 && $FAT /dev/ada0s1 /media/ada0s1 && $FAT /dev/ada0s2 /media/ada0s2 || say "FAIL making a stick"
 printf 'what=copy\nlogin=ann\nto=ada0s2\n' | $X run && say "FAIL it copies to a stick that is too small"
 grep "room:" /var/run/freebsdx-recovery && [ -z "$(ls /media/ada0s2)" ] && say "too small ok" || say "FAIL it does not say that the stick is too small"
