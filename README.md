@@ -15,6 +15,7 @@ release bundles and boot images. Developer and test tools live in
 | `bios-loader.sh` | you | Builds the stick's loader for computers with a BIOS, from `/usr/src` (`make-live.sh` runs it) |
 | `mkrelease.sh` | you   | Makes a release's files (signed package repository, compressed image); publishes nothing |
 | `test-live.sh` | root  | Starts such an image in a virtual machine and signs in |
+| `test-bios.py` | you   | Starts such an image in QEMU, with a BIOS and with UEFI, and looks at the screen |
 | `ports/`      | —      | The FreeBSD ports: `x11-wm/freebsd-x`, `graphics/freebsd-x-kmod`; `ports/update.sh` pins them |
 
 Trying it on a machine other than the development laptop:
@@ -153,6 +154,13 @@ so as root), with pictures and logs kept:
 ```sh
 sudo sh packaging/test-live.sh image.img /new/results        # starts, signs out and in
 sudo sh packaging/test-installer.sh image.img /new/results   # installs, starts from the disk, signs in
+```
+
+Without root, in QEMU (`pkg install qemu-nox11`), whether its desktop shows on a
+computer with a BIOS and on one with UEFI, about a minute each:
+
+```sh
+packaging/test-bios.py image.img /new/results
 ```
 
 A `-T` image installs by itself, without asking, onto the test's own made-up disk
