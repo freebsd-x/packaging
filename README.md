@@ -154,6 +154,7 @@ so as root), with pictures and logs kept:
 ```sh
 sudo sh packaging/test-live.sh image.img /new/results        # starts, signs out and in
 sudo sh packaging/test-installer.sh image.img /new/results   # installs, starts from the disk, signs in
+sudo sh packaging/test-installer.sh -e image.img /new/results   # the same with the disk encrypted
 ```
 
 Without root, in QEMU (`pkg install qemu-nox11`), whether its desktop shows on a

@@ -259,12 +259,13 @@ say up
 nothing_in() { [ -z "$(dd if="/dev/$1" bs=1m count=1 2>/dev/null | tr -d '\0' | head -c 1)" ]; }
 test_disk() {
     [ "$(sysctl -n kern.vm_guest)" = bhyve ] && [ -e /dev/nda0 ] &&
-        [ "$(diskinfo nda0 | cut -f3)" = 21474836480 ] && [ "$(diskinfo -s nda0)" = FBXTRYDISK ] || return 1
+        [ "$(diskinfo nda0 | cut -f3)" = 21474836480 ] && case $(diskinfo -s nda0) in FBXTRYDISK) ;; FBXTRYLOCK) LOCK=1 ;; *) false ;; esac || return 1
     nothing_in nda0 && return 0
     [ "$(gpart show nda0 | awk '$1 != "=>" && $3 ~ /^[0-9]+$/ { printf "%s ", $4 }')" = "ms-reserved ms-basic-data " ] && nothing_in nda0p2
 }
 # FreeBSD-X onto it, with the helper the installer app uses, and into it a script that
 # tells how it goes there (the installer itself puts nothing for tests in).
+LOCK=               # (FBXTRYLOCK: encrypted, with this password)
 if test_disk; then
     wait_for live xshell || say "FAIL desktop by itself"
     sleep 15; say "wait: desktop"; sleep 6
@@ -272,15 +273,24 @@ if test_disk; then
     { printf 'disk=nda0\ndisk_bytes=21474836480\n'
       printf 'login=sam\nfull_name=Sam Lee\npassword_hash=%s\n' "$(openssl passwd -6 trythis)"
       printf 'root_password=0\nhostname=tryout\nkeyboard=us\nlocale=en_US.UTF-8\ntimezone=Asia/Seoul\n'
+      [ -z "$LOCK" ] || printf 'disk_password=battery staple\n'
     } | /usr/local/libexec/xinstalld run
     rc=$?
     echo "==== freebsdx-install.log"; tail -60 /var/log/freebsdx-install.log; cat /var/run/freebsdx-install
     zpool list 2>&1 | grep zroot && say "FAIL the disk was not let go of"
+    if [ -n "$LOCK" ]; then
+        [ ! -e /dev/nda0p4.eli ] || say "FAIL the encrypted disk was left open"
+        zpool import 2>&1 | grep zroot && say "FAIL the pool can be seen with no password"
+        grep -r "battery staple" /var/log /var/run /var/db /tmp && say "FAIL the disk's password was written down"
+        [ -z "$(ls /var/backups/*.eli 2>/dev/null)" ] || say "FAIL a copy of the disk's keys is on the stick"
+        echo "battery staple" | geli attach -j - /dev/nda0p4 || say "FAIL the disk does not open with its password"
+    fi
     if [ $rc -eq 0 ] && mkdir -p /tmp/t && zpool import -f -N -R /tmp/t zroot && mount -t zfs zroot/ROOT/default /tmp/t; then
         cp /etc/rc.local.installed /tmp/t/etc/rc.local && chmod 755 /tmp/t/etc/rc.local
         printf 'boot_multicons="YES"\nconsole="efi,comconsole"\nautoboot_delay="1"\n' >> /tmp/t/boot/loader.conf
         sed -i '' '/^ttyu0/s/onifconsole/off/' /tmp/t/etc/ttys
         umount /tmp/t; zpool export zroot && say "install ok" || say "install FAIL (export)"
+        [ -z "$LOCK" ] || geli detach nda0p4.eli
         # The same for the recovery partition it made.
         if mount /dev/gpt/fbx-recovery /tmp/t; then
             cp /etc/rc.local.recovery /tmp/t/etc/rc.local && chmod 755 /tmp/t/etc/rc.local
@@ -328,6 +338,14 @@ wait_for live xshell && say "desktop ok (${i}s)" || say "FAIL desktop"
 wait_for live recovery && say "its app opened" || say "FAIL its app did not open"
 sleep 15; say "wait: recovery"; sleep 8
 $X look; echo "-- rc $?"; cat /var/run/freebsdx-recovery.list
+if geli dump /dev/gpt/fbx-system > /dev/null 2>&1; then
+    grep -q "^locked" /var/run/freebsdx-recovery.list && say "encrypted, it says" || say "FAIL it does not say that the disk is encrypted"
+    if [ -e /var/db/fbx-tried ]; then say end; sleep 5; poweroff; exit; fi      # (the start with no password)
+    printf 'not this one' | $X disk && say "FAIL it takes a wrong password for the disk"
+    printf 'battery staple' | $X disk && say "disk open ok" || say "FAIL opening the disk"
+    $X look; cat /var/run/freebsdx-recovery.list
+fi
+touch /var/db/fbx-tried
 grep -q "^admin.sam.Sam Lee" /var/run/freebsdx-recovery.list && say "look ok" || say "FAIL look"
 echo what=check | $X run && say "FAIL it repairs with no password"
 printf 'sam\nnot this' | $X unlock && say "FAIL it takes a wrong password"
@@ -378,6 +396,9 @@ grep '^kld_list="xdrm xdrm_fb"' /etc/rc.conf || say "FAIL the driver for this di
 [ -f /boot/firmware/rtw88/rtw8723d_fw.bin ] || say "FAIL no Wi-Fi firmware"
 mount | grep -q /boot/efi || say "FAIL no /boot/efi"
 swapinfo | grep -q nda || say "FAIL no swap"
+if geli status; then
+    zpool status zroot | grep -q 'nda0p4\.eli' && swapinfo | grep -q 'nda0p3\.eli' && say "encrypted ok" || say "FAIL not all of it is encrypted"
+fi
 pkg check -d -a -q || say "FAIL packages missing"
 say "packages $(pkg info -q | wc -l | tr -d ' '), $(zpool list -H -o size,alloc,health zroot | tr '\t' ' ')"
 zfs list; cat /etc/fstab /etc/rc.conf; cat /usr/local/etc/freebsdx/first-start

@@ -5,17 +5,22 @@
 # away, start from the disk, and sign in. Then two starts that failed are made up: Recovery
 # must come by itself, and the system it repaired start again, an earlier version of it, with
 # the password it set. No network, no disk of this computer's.
-#   sudo sh packaging/test-installer.sh image outdir
+#   sudo sh packaging/test-installer.sh [-e] image outdir
+# -e: with the disk encrypted. Its password is typed at each start; and in a last one a wrong
+# one, each time the loader asks (six times: three while it looks for the pool, three
+# when it tries that partition): nothing of the system starts, but Recovery does, which asks too.
 # The image must be made with make-live.sh -T. Such an image installs by itself only in
 # bhyve, and only onto the disk made here: 20 GB, with the serial number below.
 # In outdir: result.log, pictures, serial-1.log and serial-2.log. Needs edk2-bhyve and
 # about 10 GB for a while.
 set -u
+SERIAL=FBXTRYDISK LOCK=
+[ "${1:-}" != -e ] || { SERIAL=FBXTRYLOCK LOCK=1; shift; }
 IMG=${1:?image} OUT=${2:?outdir}
 HERE=$(cd "$(dirname "$0")" && pwd)
 SNAP=${VNCSNAP:-$HERE/../kernel/xdrm/vmtest/vncsnap.py}
 FW=/usr/local/share/uefi-firmware/BHYVE_UEFI.fd
-NAME=fbxinst VNC=127.0.0.1:5979 SERIAL=FBXTRYDISK
+NAME=fbxinst VNC=127.0.0.1:5979
 [ "$(id -u)" -eq 0 ] || { echo "run as root: sudo sh $0 $*" >&2; exit 1; }
 for f in "$IMG" "$FW" "$SNAP"; do [ -f "$f" ] || { echo "missing $f" >&2; exit 1; }; done
 [ ! -e "$OUT" ] || { echo "$OUT is there already; give a new folder" >&2; exit 1; }
@@ -52,6 +57,21 @@ wait_for() {	# marker, seconds
     done
     return 1
 }
+type_in() { python3 "$HERE/test-live-type.py" $VNC "$1" 2>> "$OUT/snap.err"; }
+# The disk's password, when the loader asks for it: "$1", as often as "$2".
+open_disk() {
+    [ -n "$LOCK" ] || return 0
+    n=1
+    while [ $n -le "${2:-1}" ]; do
+        i=0
+        while [ "$(tr -d '\r' < "$LOG" | grep -a -o 'GELI Passphrase' | wc -l)" -lt $n ]; do
+            [ $i -lt 90 ] || { say "LIVE: FAIL nobody asked for the disk's password"; echo "LIVE: FAIL no question" >> "$LOG"; snap no-question; return 1; }
+            sleep 1; i=$((i + 1))
+        done
+        sleep 1; [ $n -gt 1 ] || snap "$(basename "$LOG" .log)-password"
+        type_in "$1"; n=$((n + 1))
+    done
+}
 off() { i=0; while kill -0 $VM 2>/dev/null && [ $i -lt "$1" ]; do sleep 1; i=$((i + 1)); done; kill $VM 2>/dev/null; wait $VM 2>/dev/null; VM=; }
 tell() { grep 'LIVE:' "$LOG" | tr -d '\r' | tee -a "$OUT/result.log"; }
 
@@ -65,6 +85,7 @@ grep -q "LIVE: install ok" "$LOG" || { say FAIL; exit 1; }
 
 say "=> from the disk alone"
 start serial-2.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
+open_disk "battery staple"
 if wait_for "clock " 200; then
     there=$(grep 'LIVE: clock ' "$LOG" | tr -d '\r' | awk '{ print $3; exit }'); here=$(date +%s)
     off_by=$((there - here)); [ $off_by -ge 0 ] || off_by=$((-off_by))
@@ -82,6 +103,7 @@ grep -q "LIVE: desktop ok" "$LOG" || { say FAIL; exit 1; }
 
 say "=> Recovery, by itself"
 start serial-3.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
+open_disk "battery staple"
 wait_for "wait: recovery" 200 || say "no word that Recovery is up"
 snap 4-recovery
 wait_for end 300 || snap 4-late
@@ -91,6 +113,7 @@ grep -q "LIVE: password ok" "$LOG" || { say FAIL; exit 1; }
 
 say "=> the repaired system"
 start serial-4.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
+open_disk "battery staple"
 wait_for "wait: sign-in" 200 || say "no word that the sign-in screen is up"
 python3 "$HERE/test-live-type.py" $VNC trythat 2>> "$OUT/snap.err"
 wait_for "wait: signed-in" 90 || say "no word that somebody signed in"
@@ -98,4 +121,18 @@ snap 5-repaired
 wait_for end 60 || snap 5-late
 off 60
 tell
-if grep -q "LIVE: went back ok" "$LOG" && grep -q "LIVE: desktop ok" "$LOG" && ! grep -q "LIVE: FAIL" "$OUT"/serial-?.log; then say PASS; else say FAIL; exit 1; fi
+good=1
+grep -q "LIVE: went back ok" "$LOG" && grep -q "LIVE: desktop ok" "$LOG" || good=
+if [ -n "$LOCK" ]; then
+    for n in 2 4; do grep -q "LIVE: encrypted ok" "$OUT/serial-$n.log" || { say "FAIL start $n was not encrypted"; good=; }; done
+    say "=> somebody who doesn't know the disk's password"
+    start serial-5.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
+    open_disk "a wrong one" 6
+    wait_for "wait: recovery" 200 || say "no word that Recovery is up"
+    snap 6-no-password
+    wait_for end 60
+    off 60
+    tell
+    grep -q "LIVE: encrypted, it says" "$LOG" || good=
+fi
+if [ -n "$good" ] && ! grep -q "LIVE: FAIL" "$OUT"/serial-?.log; then say PASS; else say FAIL; exit 1; fi
