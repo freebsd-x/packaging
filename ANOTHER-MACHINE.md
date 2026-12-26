@@ -1,8 +1,8 @@
 # Trying FreeBSD-X on another machine
 
-FreeBSD-X has been tested on one laptop (Intel UHD 620). This is how to try it
-on another, ideally one with AMD graphics, and bring back what's needed to fix
-what doesn't work.
+FreeBSD-X is used on one laptop (Intel UHD 620) and an iMac (Radeon). This is how
+to try it on another, ideally a newer one with AMD graphics, and bring back what's
+needed to fix what doesn't work.
 
 There are two ways: a USB stick that installs FreeBSD-X by itself (new, and so
 far tried only in a virtual machine), or the package on a FreeBSD you install
@@ -10,22 +10,32 @@ yourself.
 
 ## From a USB stick
 
-1. Make the stick: `packaging/make-live.sh` (see the README), then `dd` the image
-   to a stick of 4 GB or more.
-2. Start the other machine from it (UEFI; turn Secure Boot off). The desktop
-   comes up by itself. Nothing on the machine is changed so far: look around.
+1. Make the stick: `packaging/make-live.sh` (see the README), without `-T`, which
+   is for the virtual machine tests only: such an image signs out by itself. Then
+   `dd` it to a stick of 4 GB or more.
+2. Start the other machine from it (turn Secure Boot off). The desktop comes up by
+   itself. Nothing on the machine is changed so far: look around. If this is all
+   you want to try, go on at "What to try", and switch it off when you're done.
 3. "Install FreeBSD-X" asks for the language and keyboard, the disk, your name
    and password, and the time zone, then shows one page with the disk that will
-   be erased. After it's done, restart and take the stick out.
+   be erased. After it's done, restart and take the stick out. If it fails, "Show
+   details" says what it did: take a photo of the end of it.
+4. Hold on to the stick. The installed system has Recovery too: in the boot menu,
+   and by itself when the desktop didn't come up twice. Try that once if you can.
 
 What to know before trying it on a machine that matters:
 
 - It takes the **whole disk**. Nothing else on it survives.
-- An old BIOS can't start the stick (UEFI only).
-- The installed system draws without the graphics chip, as the stick does: it
-  works, slower. Add the chip's driver afterwards as in step 2 of "Set it up"
-  below (for AMD that needs a network).
-- Newer Intel Wi-Fi cards have no firmware on the stick: use a cable for those.
+- A computer with an old BIOS starts the stick, to look around, but don't install
+  on it: that needs UEFI.
+- The stick draws without the graphics chip, so slowly. The installed system uses
+  our own Intel driver on 7th generation chips and the 8th's UHD 620 (never yet
+  tried on a computer the installer set up). On any other chip it draws as the
+  stick does; add the chip's driver afterwards as in step 2 of "Set it up" below
+  (for AMD that needs a network).
+- The firmware for newer Wi-Fi cards (Intel, Realtek, MediaTek, Qualcomm) is on
+  the stick and gets installed, but no such card was ever tried. Have a cable at
+  hand, and note the card: `pciconf -lv | grep -B3 -A1 network`.
 
 Then go on at "What to try".
 
@@ -76,7 +86,8 @@ fails.
 
 ## Bring back
 
-Run `fbx-hwreport` as your user after a session (it reads the last session's
-log) and send the file it writes, plus your notes. If the desktop never
+Run `fbx-hwreport` as your user after a session, on the stick as well, in
+Terminal (it reads the last session's log; on the stick copy the file off before
+you switch off, or keep the stick, which keeps it) and send the file it writes, plus your notes. If the desktop never
 appeared, also send `~/.local/state/freebsdx/freebsdx.log` and the output of
 `dmesg`.

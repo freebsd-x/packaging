@@ -12,6 +12,7 @@ release bundles and boot images. Developer and test tools live in
 | `mkrepo.sh`   | you    | Builds a signed pkg repository from `dist/`, so machines install and upgrade with `pkg` |
 | `release.sh`  | you    | Packs every app as an `.xpkg` bundle, signs them, writes `catalog.json` |
 | `make-live.sh` | you   | Builds a USB stick image that starts FreeBSD-X, nothing installed |
+| `bios-loader.sh` | you | Builds the stick's loader for computers with a BIOS, from `/usr/src` (`make-live.sh` runs it) |
 | `mkrelease.sh` | you   | Makes a release's files (signed package repository, compressed image); publishes nothing |
 | `test-live.sh` | root  | Starts such an image in a virtual machine and signs in |
 | `ports/`      | —      | The FreeBSD ports: `x11-wm/freebsd-x`, `graphics/freebsd-x-kmod`; `ports/update.sh` pins them |
@@ -137,7 +138,8 @@ packaging/make-live.sh -i FreeBSD-15.2-RELEASE-amd64-memstick.img -w /new/folder
 sudo dd if=/new/folder/FreeBSD-X-live.img of=/dev/daX bs=1m conv=sync   # erases the stick
 ```
 
-It starts FreeBSD-X from the stick, on a computer with UEFI. The desktop starts by
+It starts FreeBSD-X from the stick, on a computer with UEFI, or with a BIOS to look
+around only (installing there is for later). The desktop starts by
 itself, as `live` (password `live`, should anything ask), and changes nothing on
 the computer. It draws without the graphics chip, so it is slower than an
 installed desktop. "Install FreeBSD-X" there puts it on a disk, from the packages
