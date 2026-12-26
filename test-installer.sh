@@ -4,9 +4,9 @@
 # root helper (xinstalld; its pages have their own test, e2e `installer`), take the stick
 # away, start from the disk, and sign in. Then two starts that failed are made up: Recovery
 # must come by itself, and the system it repaired start again, an earlier version of it, with
-# the password it set. No network, no disk of this computer's.
+# the password it set; and people's files are copied to a stick, a second made-up disk; and the repaired system installs an update of FreeBSD's, made up too. No network, no disk of this computer's.
 #   sudo sh packaging/test-installer.sh [-e] image outdir
-# -e: with the disk encrypted. Its password is typed at each start; and in a last one a wrong
+# -e: with the disk encrypted. Its password is typed at each start, and changed in the first; and in a last one a wrong
 # one, each time the loader asks (six times: three while it looks for the pool, three
 # when it tries that partition): nothing of the system starts, but Recovery does, which asks too.
 # The image must be made with make-live.sh -T. Such an image installs by itself only in
@@ -39,7 +39,7 @@ made=$?
 mdconfig -d -u "$md"
 [ $made -eq 0 ] || { echo "the made-up disk could not be partitioned" >&2; exit 1; }
 VM=
-trap '[ -n "$VM" ] && kill $VM 2>/dev/null; bhyvectl --destroy --vm=$NAME 2>/dev/null; rm -f "$OUT/stick.raw" "$OUT/disk.raw"; chown -R "$(stat -f %u "$IMG")" "$OUT"' EXIT
+trap '[ -n "$VM" ] && kill $VM 2>/dev/null; bhyvectl --destroy --vm=$NAME 2>/dev/null; rm -f "$OUT/stick.raw" "$OUT/disk.raw" "$OUT/files.raw"; chown -R "$(stat -f %u "$IMG")" "$OUT"' EXIT
 start() {	# serial log, disks
     LOG=$OUT/$1; shift
     bhyvectl --destroy --vm=$NAME 2>/dev/null
@@ -102,28 +102,32 @@ tell
 grep -q "LIVE: desktop ok" "$LOG" || { say FAIL; exit 1; }
 
 say "=> Recovery, by itself"
-start serial-3.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
-open_disk "battery staple"
+truncate -s 2G "$OUT/files.raw"		# (a stick, for people's files)
+start serial-3.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL -s 6,ahci-hd,"$OUT/files.raw"
+open_disk "shorter horse"
 wait_for "wait: recovery" 200 || say "no word that Recovery is up"
 snap 4-recovery
-wait_for end 300 || snap 4-late
+wait_for end 420 || snap 4-late
 off 60
 tell
+for w in "too small ok" "copy sam ok" "copy ann ok" "copied: a file system of her own ok"; do grep -q "LIVE: $w" "$LOG" || say "FAIL no word of: $w"; done
 grep -q "LIVE: password ok" "$LOG" || { say FAIL; exit 1; }
 
 say "=> the repaired system"
 start serial-4.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
-open_disk "battery staple"
+open_disk "shorter horse"
 wait_for "wait: sign-in" 200 || say "no word that the sign-in screen is up"
 python3 "$HERE/test-live-type.py" $VNC trythat 2>> "$OUT/snap.err"
 wait_for "wait: signed-in" 90 || say "no word that somebody signed in"
 snap 5-repaired
-wait_for end 60 || snap 5-late
+wait_for end 180 || snap 5-late
 off 60
 tell
 good=1
 grep -q "LIVE: went back ok" "$LOG" && grep -q "LIVE: desktop ok" "$LOG" || good=
+for w in "update source ok" "update found ok" "update installed ok" "restore point ok"; do grep -q "LIVE: $w" "$LOG" || { say "FAIL no word of: $w"; good=; }; done
 if [ -n "$LOCK" ]; then
+    grep -q "LIVE: disk password changed ok" "$OUT/serial-2.log" || { say "FAIL the disk's password was not changed"; good=; }
     for n in 2 4; do grep -q "LIVE: encrypted ok" "$OUT/serial-$n.log" || { say "FAIL start $n was not encrypted"; good=; }; done
     say "=> somebody who doesn't know the disk's password"
     start serial-5.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
@@ -135,4 +139,5 @@ if [ -n "$LOCK" ]; then
     tell
     grep -q "LIVE: encrypted, it says" "$LOG" || good=
 fi
+grep -q "^FAIL no word" "$OUT/result.log" && good=
 if [ -n "$good" ] && ! grep -q "LIVE: FAIL" "$OUT"/serial-?.log; then say PASS; else say FAIL; exit 1; fi

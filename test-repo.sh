@@ -94,3 +94,58 @@ p add "$w/dist/other-1.0.7.pkg"; [ -e "$w/root/usr/local/share/fbx/shared" ] || 
 echo new > "$w/st/usr/local/share/fbx/shared"; extra=/usr/local/share/fbx/shared
 publish 1.0.8 good; before=$(bes); update install failed "another installed package"; expect "updater: not if it clashes with another package" 1.0.7
 [ -e "$w/root/usr/local/share/fbx/shared" ] && same "updater: that one stays, and no restore point is made" "$(bes)" "$before"
+
+# The drivers' package comes along where it's installed, and the person is told to restart.
+extra=; rm -f "$w/st/usr/local/share/fbx/shared"
+drivers() {   # version: a stand-in for freebsd-x-kmod, in the next publish
+    mkdir -p "$w/k/usr/local/share/fbx"; echo "$1" > "$w/k/usr/local/share/fbx/drivers"
+    sed "s/^name: .*/name: \"freebsd-x-kmod\"/; s/^version: .*/version: \"$1\"/; s|^origin: .*|origin: \"graphics/freebsd-x-kmod\"|" "$w/manifest" > "$w/km"
+    echo /usr/local/share/fbx/drivers > "$w/kp"; pkg create -M "$w/km" -p "$w/kp" -r "$w/k" -o "$w/dist"
+}
+both() {      # version of the desktop, of the drivers
+    publish "$1" good; drivers "$2"
+    sh "$mkrepo" -k "$w/good.key" -o "$w/repo" "$w/dist/freebsd-x-$1.pkg" "$w/dist/freebsd-x-kmod-$2.pkg" >/dev/null
+}
+have() { cat "$w/root/usr/local/share/fbx/drivers" 2>/dev/null || echo none; }
+both 1.1.0 0.1; update install installed; expect "updater: drivers nobody installed" 1.1.0; same "updater: stay away" "$(have)" none
+p add "$w/dist/freebsd-x-kmod-0.1.pkg"
+both 1.1.1 0.2; update install installed "Restart the computer"; expect "updater: with new drivers" 1.1.1; same "updater: they're there" "$(have)" 0.2
+both 1.1.2 0.2; update install installed; expect "updater: with the same drivers" 1.1.2
+same "updater: no restart asked" "$(grep -c Restart "$w/status")" 0
+
+# mkupdates.sh: what the installer puts on a computer is what the updater wants.
+mkupdates=$(dirname "$mkrepo")/mkupdates.sh
+if sh "$mkupdates" -k "$w/good.key" -o "$w/up" > /dev/null 2>&1; then echo "FAIL: a private key was taken" >&2; exit 1; fi
+echo "ok   update source: never with a private key"
+sh "$mkupdates" -k "$w/good.pub" -u "file://$w/repo/$(pkg config abi)/latest" -o "$w/up" > /dev/null
+rm "$w/repos/FreeBSD-X.conf"; both 1.1.3 0.3
+update install failed "No signed update source"; expect "update source: none, no update" 1.1.2
+p add "$w"/up/freebsd-x-updates-*.pkg
+sed "s|\"/usr/local/etc/ssl/|\"$w/root/usr/local/etc/ssl/|" "$w/root/usr/local/etc/pkg/repos/FreeBSD-X.conf" > "$w/repos/FreeBSD-X.conf"
+update install installed; expect "update source: from the package, and it updates" 1.1.3
+
+# FreeBSD's own updates, from a stand-in for its repository: a second one, with its own key.
+mkdir -p "$w/base" "$w/bdist"
+freebsd() {   # version key [line for the manifest]
+    mkdir -p "$w/b/usr/local/share/fbx"; echo "$1" > "$w/b/usr/local/share/fbx/freebsd"
+    { sed "s/^name: .*/name: \"FreeBSD-runtime\"/; s/^version: .*/version: \"$1\"/; s|^origin: .*|origin: \"base/FreeBSD-runtime\"|" "$w/manifest"; echo "${3:-}"; } > "$w/bm"
+    echo /usr/local/share/fbx/freebsd > "$w/bp"; pkg create -M "$w/bm" -p "$w/bp" -r "$w/b" -o "$w/bdist"
+    sh "$mkrepo" -k "$w/$2.key" -o "$w/brepo" "$w/bdist/FreeBSD-runtime-$1.pkg" >/dev/null
+    sed "s|REPO_URL|file://$w/brepo|; s|^FreeBSD-X:|FreeBSD-base:|; s|\"/usr/local/etc/ssl/freebsd-x-repo.pub\"|\"$w/other.pub\"|" "$w/brepo/FreeBSD-X.conf" > "$w/base/b.conf"
+}
+openssl rsa -in "$w/other.key" -pubout -out "$w/other.pub" 2>/dev/null
+export FBX_UPDATE_BASE="$w/base"
+of() { cat "$w/root/usr/local/share/fbx/freebsd" 2>/dev/null || echo none; }
+freebsd 15.2 other; update check current; echo "ok   FreeBSD: not where it isn't packages"
+p add "$w/bdist/FreeBSD-runtime-15.2.pkg"; update check current; echo "ok   FreeBSD: nothing newer"
+freebsd 15.2 other 'vital: true'; update check current; echo "ok   FreeBSD: the same version with another flag is no update"
+freebsd 15.2p1 other; update check available "Security updates for FreeBSD can"; same "FreeBSD: check installs nothing" "$(of)" 15.2
+before=$(bes); update install installed "Restart the computer"; same "FreeBSD: installed" "$(of)" 15.2p1; expect "FreeBSD: the desktop stays as it was" 1.1.3
+[ "$(bes)" != "$before" ] && echo "ok   FreeBSD: with a restore point" || { echo "FAIL: no restore point" >&2; exit 1; }
+freebsd 15.2p2 good; update check failed "right key\|couldn't be fetched"; update install failed; same "FreeBSD: another key is refused" "$(of)" 15.2p1
+both 1.1.4 0.3; update install installed; expect "FreeBSD: its failing doesn't hold the desktop back" 1.1.4
+freebsd 15.2p2 other; both 1.1.5 0.4; update check available; update install installed "for FreeBSD are installed"; expect "FreeBSD: both at once" 1.1.5; same "FreeBSD: it too" "$(of)" 15.2p2
+freebsd 15.2p3 other; mv "$w/repos/FreeBSD-X.conf" "$w/off"; update check available "for FreeBSD can"; update install installed "for FreeBSD are"
+same "FreeBSD: also without an update source for the desktop" "$(of)" 15.2p3; mv "$w/off" "$w/repos/FreeBSD-X.conf"
+sleep 1     # (a restore point is named by the second)
+freebsd 15.2p4 other; touch "$w/be.full"; update install failed "restore point"; same "FreeBSD: no restore point, no update" "$(of)" 15.2p3; rm "$w/be.full"

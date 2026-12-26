@@ -14,6 +14,7 @@ release bundles and boot images. Developer and test tools live in
 | `make-live.sh` | you   | Builds a USB stick image that starts FreeBSD-X, nothing installed |
 | `bios-loader.sh` | you | Builds the stick's loader for computers with a BIOS, from `/usr/src` (`make-live.sh` runs it) |
 | `mkrelease.sh` | you   | Makes a release's files (signed package repository, compressed image); publishes nothing |
+| `mkupdates.sh` | you   | The small package that tells an installed computer where its updates are, and their key |
 | `mksources.sh` | you   | Collects the source code a release must offer (GPL and the like), checked; publishes nothing |
 | `test-live.sh` | root  | Starts such an image in a virtual machine and signs in |
 | `test-bios.py` | you   | Starts such an image in QEMU, with a BIOS and with UEFI, and looks at the screen |
@@ -87,8 +88,10 @@ sudo pkg update && sudo pkg install freebsd-x
 Then `pkg upgrade` brings each new snapshot, and so does the desktop: Package
 Updates has Check, and Update when there is a new one. `xsessiond` runs
 `/usr/local/libexec/freebsdx-update` for it as root, which updates only
-`freebsd-x` and the libraries it needs, only from the signed repository named
-`FreeBSD-X`, after making a boot environment to go back to. `install.sh` is
+`freebsd-x`, the libraries it needs and `freebsd-x-kmod`, only from the signed repository named
+`FreeBSD-X`, after making a boot environment to go back to. Where FreeBSD itself is
+packages (a computer installed from the stick), it installs FreeBSD's security
+updates too, from FreeBSD's own signed repository of that release. `install.sh` is
 still needed once, for the services and `rc.conf`.
 
 `DIR` can be a folder on the machine too (`file:///…` as REPO_URL).
@@ -185,6 +188,11 @@ packaging/mkrelease.sh -r <work>/root/usr/local/share/freebsdx-live/packages \
 and GFDL (some 670 MB): each port as it was when its package was built, with its patches,
 and its archives, checked against the port's checksums. Whoever passes on those programs
 must pass that on too, so a signed release isn't made without it.
+
+An installed computer finds its updates because the stick was made with the public half
+of that key: `make-live.sh -K freebsd-x.pub` puts `freebsd-x-updates` (`mkupdates.sh`) on
+it, and the installer on the computer. `mkrelease.sh` checks that the stick has the very
+key the release is signed with, and looks where the release will be.
 
 `<work>` is `make-live.sh`'s work folder. The key stays with you: never in a
 repository. Without `-s` the release is for trying only. A release has no folders

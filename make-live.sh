@@ -6,7 +6,7 @@
 # this computer.
 #
 #   packaging/make-live.sh -i memstick.img [-p desktop.pkg] [-k kmod.pkg]
-#                          [-w workdir] [-o out.img] [-b loader] [-T]
+#                          [-w workdir] [-o out.img] [-b loader] [-K key.pub] [-T]
 #
 #   -i  FreeBSD's own USB installer image (…-amd64-memstick.img, 15.2 or
 #       later: the base system is taken from the packages on it)
@@ -17,6 +17,8 @@
 #   -f  a folder with the Wi-Fi firmware packages (default: fetched now, about 35 MB)
 #   -b  the loader for computers with a BIOS (default: made now by bios-loader.sh, from
 #       /usr/src; without that source their screen stays in text mode, with no desktop)
+#   -K  the public key releases are signed with: an installed computer then finds its
+#       updates (mkupdates.sh). Without it, it has no update source
 #   -T  for the virtual machine test: also talks on the serial port
 #
 # What the desktop needs comes from pkg's cache on this computer, in the
@@ -36,11 +38,11 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 STICK='' PKG='' KMOD='' WORK='' OUT='' TEST=0
 usage() { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 2; }
 die() { echo "make-live: $*" >&2; exit 1; }
-FWDIR= LOADER=
-while getopts i:p:k:w:o:f:b:T opt; do
+FWDIR= LOADER= UPKEY=
+while getopts i:p:k:w:o:f:b:K:T opt; do
     case $opt in
         i) STICK=$OPTARG ;; p) PKG=$OPTARG ;; k) KMOD=$OPTARG ;;
-        w) WORK=$OPTARG ;; o) OUT=$OPTARG ;; f) FWDIR=$OPTARG ;; b) LOADER=$OPTARG ;; T) TEST=1 ;; *) usage ;;
+        w) WORK=$OPTARG ;; o) OUT=$OPTARG ;; f) FWDIR=$OPTARG ;; b) LOADER=$OPTARG ;; K) UPKEY=$OPTARG ;; T) TEST=1 ;; *) usage ;;
     esac
 done
 [ "$(id -u)" -ne 0 ] || die "run it as your own user; it needs no root"
@@ -51,6 +53,7 @@ newest() { ls -t "$HERE"/dist/$1 2>/dev/null | head -1; }
 [ -n "$PKG" ] || PKG=$(newest 'freebsd-x-[0-9]*.pkg')
 [ -n "$KMOD" ] || KMOD=$(newest 'freebsd-x-kmod-*.pkg')
 [ -r "$PKG" ] || die "no desktop package; build one first: $HERE/mkpkg.sh"
+[ -z "$UPKEY" ] || [ -r "$UPKEY" ] || die "cannot read $UPKEY"
 [ -r "$KMOD" ] || die "no driver package; build one first: $HERE/mkkmod.sh"
 mkdir -p "$WORK"
 WORK=$(cd "$WORK" && pwd)
@@ -140,6 +143,17 @@ done
 # A package repository on the stick, so installing needs no internet: these and what they
 # need. The names are the installer's (core/xserver's install_plan.h).
 say "the packages to install"
+UPDATES=
+if [ $TEST -eq 1 ]; then      # (a key for this test alone)
+    openssl genrsa -out "$WORK/try.key" 2048 2>> "$LOG" && openssl rsa -in "$WORK/try.key" -pubout -out "$WORK/try.pub" 2>> "$LOG" || die "no key for the test"
+    : "${UPKEY:=$WORK/try.pub}"
+fi
+if [ -n "$UPKEY" ]; then
+    "$HERE/mkupdates.sh" -k "$UPKEY" -o "$WORK/pkgs" >> "$LOG" 2>&1 || die "no update source could be made (see $LOG)"
+    UPDATES=freebsd-x-updates
+else
+    say "note: no update source (-K): what this stick installs finds no updates"
+fi
 INSTALLS="FreeBSD-set-base FreeBSD-kernel-generic pkg freebsd-x freebsd-x-kmod"
 STICK_DIR=/usr/local/share/freebsdx-live
 POOL=$ROOT$STICK_DIR/packages
@@ -153,7 +167,7 @@ pkg repo "$POOL" >> "$LOG" 2>&1 || die "no catalogue of them could be made (see 
 echo "stick: { url: \"file://$STICK_DIR/packages\", enabled: yes }" > "$ROOT$STICK_DIR/repos/stick.conf"
 # What the installer installs besides (xinstalld reads this list).
 # shellcheck disable=SC2086
-printf '%s\n' $FIRMWARE > "$ROOT$STICK_DIR/extras"
+printf '%s\n' $FIRMWARE $UPDATES > "$ROOT$STICK_DIR/extras"
 # Is everything there? An installation is worked out from these alone, and not done.
 echo "stick: { url: \"file://$POOL\", enabled: yes }" > "$WORK/check/stick.conf"
 mkdir "$WORK/empty"
@@ -163,8 +177,25 @@ fromstick update -f || die "the catalogue cannot be read (see $LOG)"
 # -y when there's no terminal, -n says nothing at all. It says 1 when there's something to do.)
 fromstick rquery %n freebsd-x || die "the desktop is not in the catalogue (see $LOG)"
 # shellcheck disable=SC2086  # names, one word each
-fromstick install -U -n -y $INSTALLS $FIRMWARE || true
+fromstick install -U -n -y $INSTALLS $FIRMWARE $UPDATES || true
 tail -20 "$LOG" | grep -q "^Number of packages to be installed: " || die "something to install is missing (see $LOG)"
+
+# For the test: a security update of FreeBSD's, made up. A small package of it with a later
+# version, in a repository of its own, signed; the installed system gets it (rc.local.installed).
+if [ $TEST -eq 1 ]; then
+    TRYPKG=libbegemot
+    try=$ROOT$STICK_DIR/try-update; mkdir -p "$try/repo" "$try/conf" "$WORK/bump"
+    f=$(ls "$POOL"/FreeBSD-$TRYPKG-15*.pkg | head -1); [ -n "$f" ] || die "no FreeBSD-$TRYPKG to try an update with"
+    tar -xf "$f" -C "$WORK/bump" 2>> "$LOG"
+    python3 - "$WORK/bump/+MANIFEST" <<'P' || die "no made-up update"
+import json, sys
+m = json.load(open(sys.argv[1])); m["version"] += "p99"
+json.dump(m, open(sys.argv[1], "w"))
+P
+    pkg create -M "$WORK/bump/+MANIFEST" -r "$WORK/bump" -o "$try/repo" >> "$LOG" 2>&1 && pkg repo "$try/repo" "$WORK/try.key" >> "$LOG" 2>&1 || die "no made-up update (see $LOG)"
+    openssl rsa -in "$WORK/try.key" -pubout -out "$try/key.pub" 2>> "$LOG"
+    echo 'FreeBSD-base: { url: "file:///var/db/fbx-try-update/repo", signature_type: "pubkey", pubkey: "/var/db/fbx-try-update/key.pub", enabled: yes }' > "$try/conf/base.conf"
+fi
 
 # ── What makes it a live system ───────────────────────────────────────────────
 # add type path owner group mode: for the list; the file or folder is there.
@@ -287,6 +318,7 @@ if test_disk; then
     fi
     if [ $rc -eq 0 ] && mkdir -p /tmp/t && zpool import -f -N -R /tmp/t zroot && mount -t zfs zroot/ROOT/default /tmp/t; then
         cp /etc/rc.local.installed /tmp/t/etc/rc.local && chmod 755 /tmp/t/etc/rc.local
+        cp -R /usr/local/share/freebsdx-live/try-update /tmp/t/var/db/fbx-try-update || say "FAIL no update to try later"
         printf 'boot_multicons="YES"\nconsole="efi,comconsole"\nautoboot_delay="1"\n' >> /tmp/t/boot/loader.conf
         sed -i '' '/^ttyu0/s/onifconsole/off/' /tmp/t/etc/ttys
         umount /tmp/t; zpool export zroot && say "install ok" || say "install FAIL (export)"
@@ -342,7 +374,7 @@ if geli dump /dev/gpt/fbx-system > /dev/null 2>&1; then
     grep -q "^locked" /var/run/freebsdx-recovery.list && say "encrypted, it says" || say "FAIL it does not say that the disk is encrypted"
     if [ -e /var/db/fbx-tried ]; then say end; sleep 5; poweroff; exit; fi      # (the start with no password)
     printf 'not this one' | $X disk && say "FAIL it takes a wrong password for the disk"
-    printf 'battery staple' | $X disk && say "disk open ok" || say "FAIL opening the disk"
+    printf 'shorter horse' | $X disk && say "disk open ok" || say "FAIL opening the disk"
     $X look; cat /var/run/freebsdx-recovery.list
 fi
 touch /var/db/fbx-tried
@@ -352,6 +384,28 @@ printf 'sam\nnot this' | $X unlock && say "FAIL it takes a wrong password"
 printf 'sam\ntrythis' | $X unlock && say "unlock ok" || say "FAIL unlock"
 cat /var/run/freebsdx-recovery.list
 echo what=check | run check
+# People's files to a stick: the second disk. A big partition and one that's too small, both FAT
+# as sticks are. (The desktop opens a stick in /media before it asks for this.)
+FAT="mount_msdosfs -o nosuid -L C.UTF-8 -u 1001 -g 1001 -m 0644 -M 0755"      # (as xsessiond's disk.mount)
+gpart create -s mbr ada0 > /dev/null && gpart add -t fat32lba -s 1500M ada0 > /dev/null && gpart add -t fat32lba -s 64M ada0 > /dev/null &&
+    newfs_msdos -F 32 -L HOLIDAY /dev/ada0s1 > /dev/null && newfs_msdos -F 16 -L SMALL /dev/ada0s2 > /dev/null &&
+    mkdir -p /media/ada0s1 /media/ada0s2 && $FAT /dev/ada0s1 /media/ada0s1 && $FAT /dev/ada0s2 /media/ada0s2 || say "FAIL making a stick"
+printf 'what=copy\nlogin=ann\nto=ada0s2\n' | $X run && say "FAIL it copies to a stick that is too small"
+grep "room:" /var/run/freebsdx-recovery && [ -z "$(ls /media/ada0s2)" ] && say "too small ok" || say "FAIL it does not say that the stick is too small"
+printf 'what=copy\nlogin=sam\nto=ada0s3\n' | $X run && say "FAIL it copies to a stick that is not there"
+printf 'what=copy\nlogin=sam\nto=ada0s1\n' | run "copy sam"
+printf 'what=copy\nlogin=ann\nto=ada0s1\n' | run "copy ann"
+umount /media/ada0s1 && fsck_msdosfs -n /dev/ada0s1 && $FAT -o ro /dev/ada0s1 /media/ada0s1 || say "FAIL the stick is damaged"
+find /media/ada0s1 | head -60
+same() { [ "$(cat "$1" 2>/dev/null | md5)" = "$2" ] && say "copied: $3 ok" || say "FAIL not copied: $3"; }
+sam=$(echo /media/ada0s1/Files\ of\ sam\ *) ann=$(echo /media/ada0s1/Files\ of\ ann\ *)
+same "$sam/편지.txt" "$(echo dear | md5)" "a Korean name"
+same "$sam/What_ 12_30.txt" "$(echo when | md5)" "a name FAT refuses"
+same "$sam/Pictures/2026/big" "$(seq 1 3000000 | md5)" "a big file"
+same "$ann/hers" "$(seq 1 12000000 | md5)" "a file system of her own"
+[ -e "$sam/secret" ] && say "FAIL a link was followed"
+[ -d "$sam/.cache" ] && say "FAIL the cache was copied"
+umount /media/ada0s1; umount /media/ada0s2
 printf 'what=goback\nenv=before-try\n' | run goback
 printf 'what=password\nlogin=sam\npassword_hash=%s\n' "$(openssl passwd -6 trythat)" | run password
 zpool list 2>&1 | grep zroot && say "FAIL the disk was not let go of"
@@ -399,6 +453,19 @@ swapinfo | grep -q nda || say "FAIL no swap"
 if geli status; then
     zpool status zroot | grep -q 'nda0p4\.eli' && swapinfo | grep -q 'nda0p3\.eli' && say "encrypted ok" || say "FAIL not all of it is encrypted"
 fi
+if [ -z "$again" ] && [ -e /dev/nda0p4.eli ]; then
+    # Its password changed while it's in use, by the same commands as Settings' (xsessiond, disk.password).
+    # The starts after this one are typed the new one.
+    zpool list -vHP zroot
+    [ "$(zpool list -vHP zroot | awk '$1 ~ "^/dev/" { print $1 }')" = /dev/nda0p4.eli ] || say "FAIL the pool's disk isn't found"
+    echo "not this one" | geli attach -C -j - /dev/nda0p4 && say "FAIL a wrong password is taken for the current one"
+    echo "battery staple" | geli attach -C -j - /dev/nda0p4 || say "FAIL the right password isn't"
+    geli dump /dev/nda0p4 | grep "keys: 0x01" || say "FAIL not one password at first: $(geli dump /dev/nda0p4 | grep keys)"
+    echo "shorter horse" | geli setkey -n 1 -J - /dev/nda0p4 && echo "shorter horse" | geli attach -C -n 1 -j - /dev/nda0p4 &&
+        echo "battery staple" | geli attach -C -n 0 -j - /dev/nda0p4 && geli delkey -n 0 /dev/nda0p4 &&
+        geli dump /dev/nda0p4 | grep "keys: 0x02" && say "disk password changed ok" || say "FAIL changing the disk's password"
+    echo "battery staple" | geli attach -C -j - /dev/nda0p4 && say "FAIL the old password still opens the disk"
+fi
 pkg check -d -a -q || say "FAIL packages missing"
 say "packages $(pkg info -q | wc -l | tr -d ' '), $(zpool list -H -o size,alloc,health zroot | tr '\t' ' ')"
 zfs list; cat /etc/fstab /etc/rc.conf; cat /usr/local/etc/freebsdx/first-start
@@ -406,9 +473,30 @@ zpool status zroot; bectl list
 kenv freebsdx_starts || say "FAIL the boot menu does not count"
 if [ -n "$again" ]; then
     bectl list -H | awk '$1 == "before-try" && $2 ~ /N/ { ok = 1 } END { exit !ok }' && say "went back ok" || say "FAIL it did not go back"
+    # Updates: the installed system knows where the desktop's are and the key (no network here, so
+    # the list can't be had); and it installs one of FreeBSD's, made up, with the updater
+    # xsessiond runs, as root, on the real pool.
+    [ -s /usr/local/etc/ssl/freebsd-x-repo.pub ] && pkg -vv | grep -q '^ *FreeBSD-X: {' && say "update source ok" || say "FAIL no update source for the desktop"
+    old=$(pkg query %v FreeBSD-libbegemot); D=/var/db/fbx-try-update U=/usr/local/libexec/freebsdx-update
+    export FBX_UPDATE_BASE=$D/conf
+    $U check; cat /var/run/freebsdx-update
+    grep -q '^state=available' /var/run/freebsdx-update && grep -q '^note=Security updates for FreeBSD can' /var/run/freebsdx-update && say "update found ok" || say "FAIL FreeBSD's update was not found"
+    [ "$(pkg query %v FreeBSD-libbegemot)" = "$old" ] || say "FAIL looking for updates installed one"
+    $U install; cat /var/run/freebsdx-update
+    [ "$(pkg query %v FreeBSD-libbegemot)" = "${old}p99" ] && grep -q '^state=installed' /var/run/freebsdx-update && say "update installed ok" || { say "FAIL FreeBSD's update was not installed"; cat /var/log/freebsdx-update.log; }
+    be=$(bectl list -H | awk '$1 ~ /^freebsdx-/ && $2 == "-" { print $1 }' | tail -1)
+    [ -n "$be" ] && at=$(bectl mount "$be") && [ "$(pkg -r "$at" query %v FreeBSD-libbegemot)" = "$old" ] && bectl umount "$be" && say "restore point ok" || say "FAIL no way back from the update"
+    unset FBX_UPDATE_BASE
+    pkg check -s -q FreeBSD-libbegemot || say "FAIL the updated files are not right"
 else
     bectl create before-try && touch /var/db/fbx-try-again && bectl mount before-try /mnt > /dev/null &&
         touch /mnt/var/db/fbx-try-again && bectl umount before-try || say "FAIL a version to go back to"
+    # What Recovery copies to a stick later. Ann, with a file system of her own as adduser(8)
+    # makes them, isn't in the version gone back to: sam is alone at the sign-in screen there.
+    ( umask 077; cd /home/sam && mkdir -p Pictures/2026 .cache && echo dear > 편지.txt && echo when > "What? 12:30.txt" &&
+      seq 1 3000000 > Pictures/2026/big && echo no > .cache/no && ln -s /etc/master.passwd secret && chown -R sam 편지.txt What* Pictures .cache ) &&
+        zfs create zroot/home/ann && seq 1 12000000 > /home/ann/hers &&
+        openssl passwd -6 whatever | pw useradd ann -u 1002 -c "Ann Kim" -d /home/ann -s /bin/sh -H 0 && chown -R ann /home/ann || say "FAIL making files to copy"
     zfsbootcfg -n freebsd:nvstore -k freebsdx_starts -v 2 || say "FAIL the count"
 fi
 echo "==== freebsdx.log"; tail -60 /var/log/freebsdx.log

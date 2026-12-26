@@ -8,7 +8,8 @@
 #       <work>/root/usr/local/share/freebsdx-live/packages)
 #   -o  where to put the release; it must be new or empty
 #   -i  the live image (make-live.sh's), to go with them, compressed
-#   -s  the private key to sign the catalogue with (RSA, PEM). Without one the release
+#   -s  the private key to sign the catalogue with (RSA, PEM), the one whose public half the
+#       stick has (make-live.sh -K). Without one the release
 #       is for trying only: nothing tells a download from a forgery
 #   -S  the programs' source code (mksources.sh's folder, from the same packages). A signed
 #       release isn't made without it: the GPL and its like ask for it
@@ -65,18 +66,26 @@ say "the catalogue"
 if [ -n "$KEY" ]; then
     pkg repo "$OUT" "rsa:$KEY" > "$OUT/.log" 2>&1 || { cat "$OUT/.log" >&2; die "the catalogue could not be made"; }
     openssl rsa -in "$KEY" -pubout -out "$OUT/freebsd-x.pub" 2>/dev/null || die "no public key from $KEY"
+    # What this stick installs must be able to update from here: the same key, the same place.
+    u=$(ls "$PKGS"/freebsd-x-updates-[0-9]*.pkg 2>/dev/null | head -1)
+    [ -n "$u" ] || die "these packages have no freebsd-x-updates: computers installed with them would find no updates (make-live.sh -K)"
+    tar -xOf "$u" /usr/local/etc/ssl/freebsd-x-repo.pub 2>/dev/null | cmp -s - "$OUT/freebsd-x.pub" ||
+        die "the stick has another key than $KEY: updates signed with it would be refused"
+    tar -xOf "$u" /usr/local/etc/pkg/repos/FreeBSD-X.conf 2>/dev/null | grep -qF "url: \"$URL\"" ||
+        die "the stick looks for updates elsewhere than $URL"
     cat > "$OUT/freebsd-x.conf" <<EOF
-# FreeBSD-X's packages. With freebsd-x.pub beside it, in /usr/local/etc/pkg/repos.
-freebsd-x: {
+# FreeBSD-X's packages: this file in /usr/local/etc/pkg/repos/FreeBSD-X.conf, freebsd-x.pub
+# in /usr/local/etc/ssl/freebsd-x-repo.pub. (Installed from the stick, both are there.)
+FreeBSD-X: {
   url: "$URL",
   signature_type: "pubkey",
-  pubkey: "/usr/local/etc/pkg/repos/freebsd-x.pub",
+  pubkey: "/usr/local/etc/ssl/freebsd-x-repo.pub",
   enabled: yes
 }
 EOF
 else
     pkg repo "$OUT" > "$OUT/.log" 2>&1 || { cat "$OUT/.log" >&2; die "the catalogue could not be made"; }
-    printf '# FreeBSD-X'"'"'s packages, NOT SIGNED: for trying only.\nfreebsd-x: { url: "%s", enabled: yes }\n' "$URL" > "$OUT/freebsd-x.conf"
+    printf '# FreeBSD-X'"'"'s packages, NOT SIGNED: for trying only.\nFreeBSD-X: { url: "%s", enabled: yes }\n' "$URL" > "$OUT/freebsd-x.conf"
 fi
 rm -f "$OUT/.log"
 
