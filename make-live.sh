@@ -470,6 +470,11 @@ pkg check -d -a -q || say "FAIL packages missing"
 say "packages $(pkg info -q | wc -l | tr -d ' '), $(zpool list -H -o size,alloc,health zroot | tr '\t' ' ')"
 zfs list; cat /etc/fstab /etc/rc.conf; cat /usr/local/etc/freebsdx/first-start
 zpool status zroot; bectl list
+# What a reset goes back to: there, with the desktop and without anybody's account.
+shot=/.zfs/snapshot/as-installed
+if [ -x $shot/usr/local/bin/freebsdx ] && ! awk -F: '$3 >= 1000 && $3 < 60000 { found = 1 } END { exit !found }' $shot/etc/passwd &&
+    grep -q '^root:\*:' $shot/etc/master.passwd; then say "the system as installed is kept ok"
+else say "FAIL the system as installed isn't kept"; fi
 kenv freebsdx_starts || say "FAIL the boot menu does not count"
 if [ -n "$again" ]; then
     bectl list -H | awk '$1 == "before-try" && $2 ~ /N/ { ok = 1 } END { exit !ok }' && say "went back ok" || say "FAIL it did not go back"
