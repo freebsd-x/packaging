@@ -89,6 +89,7 @@ include/freebsdx/xkit/audio_player.h
 include/freebsdx/xkit/calendar.h
 include/freebsdx/xkit/canvas.h
 include/freebsdx/xkit/clipboard.h
+include/freebsdx/xkit/component.h
 include/freebsdx/xkit/cursor.h
 include/freebsdx/xkit/dialog.h
 include/freebsdx/xkit/element.h
@@ -151,14 +152,15 @@ include/freebsdx/xserver/ipc_socket.h
 include/freebsdx/xserver/unique_fd.h
 include/freebsdx/xserver/xbus_message_pool.h
 lib/libfreebsdx-ui.so
-lib/libfreebsdx-ui.so.1
 lib/libfreebsdx-ui.so.1.0.0
+lib/libfreebsdx-ui.so.2
 libdata/pkgconfig/freebsdx-ui.pc
 libexec/freebsdx-session
 libexec/freebsdx-update
 libexec/xinstalld
 libexec/xrecoverd
 sbin/fsck_xtfs
+sbin/label_xtfs
 sbin/mount_xtfs
 sbin/newfs_xtfs
 share/freebsdx/apps/AppManager.xapp/Resources/icon.svg
@@ -263,6 +265,8 @@ share/freebsdx/freebsdx.p/ui_solid_plain.frag.spv
 share/freebsdx/freebsdx.p/ui_text.frag.spv
 share/freebsdx/freebsdx.p/ui_text.vert.spv
 share/freebsdx/hanja.txt
+share/freebsdx/licenses/LICENSE
+share/freebsdx/licenses/third-party.txt
 share/freebsdx/locale/ko.lang
 share/freebsdx/x-hangul/OFL.txt
 share/freebsdx/x-hangul/XHangul-Bold.ttf
