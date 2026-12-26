@@ -6,7 +6,7 @@
 # this computer.
 #
 #   packaging/make-live.sh -i memstick.img [-p desktop.pkg] [-k kmod.pkg]
-#                          [-w workdir] [-o out.img] [-T]
+#                          [-w workdir] [-o out.img] [-b loader] [-T]
 #
 #   -i  FreeBSD's own USB installer image (…-amd64-memstick.img, 15.2 or
 #       later: the base system is taken from the packages on it)
@@ -15,6 +15,8 @@
 #   -w  where to work, about 9 GB; it must be new or empty
 #   -o  the image (default: FreeBSD-X-live.img in the work folder)
 #   -f  a folder with the Wi-Fi firmware packages (default: fetched now, about 35 MB)
+#   -b  the loader for computers with a BIOS (default: made now by bios-loader.sh, from
+#       /usr/src; without that source their screen stays in text mode, with no desktop)
 #   -T  for the virtual machine test: also talks on the serial port
 #
 # What the desktop needs comes from pkg's cache on this computer, in the
@@ -25,7 +27,8 @@
 #
 # The stick starts to the desktop of "live", with no sign-in (the password, for
 # the sign-in screen and sudo-like questions, is "live"). It draws without the graphics
-# chip (xdrm_fb), so it works on any computer that starts with UEFI, slowly.
+# chip (xdrm_fb), so it works on any computer that starts with UEFI, slowly; and on one
+# with a BIOS, to try FreeBSD-X on it. (What it installs is for UEFI, so far.)
 
 set -eu
 export LC_ALL=C
@@ -33,11 +36,11 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 STICK='' PKG='' KMOD='' WORK='' OUT='' TEST=0
 usage() { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 2; }
 die() { echo "make-live: $*" >&2; exit 1; }
-FWDIR=
-while getopts i:p:k:w:o:f:T opt; do
+FWDIR= LOADER=
+while getopts i:p:k:w:o:f:b:T opt; do
     case $opt in
         i) STICK=$OPTARG ;; p) PKG=$OPTARG ;; k) KMOD=$OPTARG ;;
-        w) WORK=$OPTARG ;; o) OUT=$OPTARG ;; f) FWDIR=$OPTARG ;; T) TEST=1 ;; *) usage ;;
+        w) WORK=$OPTARG ;; o) OUT=$OPTARG ;; f) FWDIR=$OPTARG ;; b) LOADER=$OPTARG ;; T) TEST=1 ;; *) usage ;;
     esac
 done
 [ "$(id -u)" -ne 0 ] || die "run it as your own user; it needs no root"
@@ -187,12 +190,26 @@ xsessiond_compositor="/usr/local/bin/freebsdx"
 xsessiond_autologin="live"
 sendmail_enable="NONE"
 EOF
+# The loader for a BIOS, with graphics: FreeBSD's own has none. (A new file, not written over:
+# /boot/loader and loader_lua are one file. What's installed on a disk has FreeBSD's own.)
+if [ -z "$LOADER" ] && [ -d /usr/src/stand/i386 ]; then
+    LOADER=$WORK/loader
+    sh "$HERE/bios-loader.sh" "$LOADER" "$WORK/loader-build" >> "$LOG" 2>&1 || die "the BIOS loader could not be made (see $LOG)"
+    rm -rf "$WORK/loader-build"
+fi
+if [ -n "$LOADER" ]; then
+    rm -f "$ROOT/boot/loader"
+    install -m 555 "$LOADER" "$ROOT/boot/loader"
+else
+    echo "   no FreeBSD source in /usr/src: on a computer with a BIOS the stick shows no desktop"
+fi
 serial=
 [ "$TEST" -eq 0 ] || serial='boot_multicons="YES"
-console="efi,comconsole"
+console="efi,vidconsole,comconsole"
 autoboot_delay="1"'
 file boot/loader.conf <<EOF
 vfs.root.mountfrom="ufs:/dev/ufs/FBXLIVE"
+screen.textmode="0"
 $serial
 EOF
 file firstboot < /dev/null
