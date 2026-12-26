@@ -33,6 +33,7 @@ bin/maps
 bin/musicplayer
 bin/notes
 bin/pdfviewer
+bin/recovery
 bin/scene3d
 bin/settings_app
 bin/taskmanager
@@ -58,6 +59,7 @@ bin/xshell
 bin/xwayland-bridge
 bin/xwebview
 etc/newsyslog.conf.d/freebsdx.conf
+etc/rc.d/freebsdx_started
 etc/rc.d/xblued
 etc/rc.d/xsessiond
 etc/syslog.d/freebsdx.conf
@@ -152,6 +154,7 @@ libdata/pkgconfig/freebsdx-ui.pc
 libexec/freebsdx-session
 libexec/freebsdx-update
 libexec/xinstalld
+libexec/xrecoverd
 sbin/fsck_xtfs
 sbin/mount_xtfs
 sbin/newfs_xtfs
@@ -199,6 +202,8 @@ share/freebsdx/apps/Notes.xapp/Resources/icon.svg
 share/freebsdx/apps/Notes.xapp/manifest.json
 share/freebsdx/apps/PDFViewer.xapp/Resources/icon.svg
 share/freebsdx/apps/PDFViewer.xapp/manifest.json
+share/freebsdx/apps/Recovery.xapp/Resources/icon.svg
+share/freebsdx/apps/Recovery.xapp/manifest.json
 share/freebsdx/apps/Scene3D.xapp/Resources/icon.svg
 share/freebsdx/apps/Scene3D.xapp/manifest.json
 share/freebsdx/apps/Settings.xapp/Resources/icon.svg
@@ -215,6 +220,7 @@ share/freebsdx/apps/Weather.xapp/Resources/icon.svg
 share/freebsdx/apps/Weather.xapp/manifest.json
 share/freebsdx/apps/Welcome.xapp/Resources/icon.svg
 share/freebsdx/apps/Welcome.xapp/manifest.json
+share/freebsdx/boot/local.lua
 share/freebsdx/faces/cat.png
 share/freebsdx/faces/cup.png
 share/freebsdx/faces/flower.png
