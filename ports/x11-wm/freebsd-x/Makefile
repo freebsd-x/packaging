@@ -1,7 +1,7 @@
 PORTNAME=	freebsd-x
 # Set, with GH_TUPLE, by packaging/ports/update.sh: the project version and
 # the date of the newest commit pinned, so each snapshot is an upgrade.
-DISTVERSION=	1.0.0.202612260101
+DISTVERSION=	1.0.0.202612260533
 CATEGORIES=	x11-wm wayland
 
 MAINTAINER=	freebsd-x@users.noreply.github.com
@@ -53,51 +53,51 @@ MESON_ARGS=	-Dtests=disabled -Dvoice=enabled
 # meson.options come from the build repo, as repo's linkfile puts them.
 USE_GITHUB=	nodefault
 # BEGIN GH_TUPLE (update.sh)
-GH_TUPLE=	freebsd-x:protocol:b9afec04a4a3:protocol/include \
-		freebsd-x:xserver:3e1456a46a66:xserver/core/xserver \
+GH_TUPLE=	freebsd-x:protocol:74b7f4f99c35:protocol/include \
+		freebsd-x:xserver:276563a307d2:xserver/core/xserver \
 		freebsd-x:wayland-bridge:665df92a09f2:wayland_bridge/core/wayland-bridge \
-		freebsd-x:xkit:8a955a714a6a:xkit/sdk/xkit \
-		freebsd-x:xrender:6ec9ceb6b35d:xrender/sdk/xrender \
-		freebsd-x:xweb:4ac1cc83ceec:xweb/sdk/xweb \
+		freebsd-x:xkit:49929b727739:xkit/sdk/xkit \
+		freebsd-x:xrender:33fe60fbd7c4:xrender/sdk/xrender \
+		freebsd-x:xweb:93842086778b:xweb/sdk/xweb \
 		freebsd-x:x3d:d3c323017096:x3d/sdk/x3d \
-		freebsd-x:xshell:aa54c0531ece:xshell/core/xshell \
-		freebsd-x:xlogin:642c29692bdc:xlogin/core/xlogin \
-		freebsd-x:lockscreen:206343f5ac0b:lockscreen/core/lockscreen \
-		freebsd-x:xdrm:deadeabb5591:xdrm/kernel/xdrm \
+		freebsd-x:xshell:63cb1cb6aaa8:xshell/core/xshell \
+		freebsd-x:xlogin:9356cfa81d6f:xlogin/core/xlogin \
+		freebsd-x:lockscreen:e7693a1ab3b0:lockscreen/core/lockscreen \
+		freebsd-x:xdrm:2a07725c03ce:xdrm/kernel/xdrm \
 		freebsd-x:xtfs:cd0ed45e16ed:xtfs/kernel/xtfs \
 		freebsd-x:AppManager:1b2119c54acf:appmanager/apps/AppManager.xapp \
 		freebsd-x:Archive:8e8c05b6da66:archive/apps/Archive.xapp \
 		freebsd-x:Assistant:739b541e9c34:assistant/apps/Assistant.xapp \
 		freebsd-x:Browser:2cb52d27bb2f:browser/apps/Browser.xapp \
-		freebsd-x:Calculator:5d5aa09d2882:calculator/apps/Calculator.xapp \
+		freebsd-x:Calculator:f7add8d4d4e7:calculator/apps/Calculator.xapp \
 		freebsd-x:Calendar:9324d336d18f:calendar/apps/Calendar.xapp \
 		freebsd-x:Camera:5549b98a54f6:camera/apps/Camera.xapp \
-		freebsd-x:Clock:f10ca4e43b8e:clock/apps/Clock.xapp \
+		freebsd-x:Clock:61bfd2004d3b:clock/apps/Clock.xapp \
 		freebsd-x:ColorPicker:ca6c1294ac39:colorpicker/apps/ColorPicker.xapp \
 		freebsd-x:Contacts:17aaad8d4624:contacts/apps/Contacts.xapp \
 		freebsd-x:DemoApp:b03a259b9514:demoapp/apps/DemoApp.xapp \
 		freebsd-x:DiskManager:88324c7d9f3c:diskmanager/apps/DiskManager.xapp \
-		freebsd-x:Files:f289e58917b9:files/apps/Files.xapp \
+		freebsd-x:Files:79c693478eeb:files/apps/Files.xapp \
 		freebsd-x:FontManager:cb0c1ea728f0:fontmanager/apps/FontManager.xapp \
 		freebsd-x:GpuDemo:255262fdddc8:gpudemo/apps/GpuDemo.xapp \
-		freebsd-x:ImageViewer:af31f4fe6ad2:imageviewer/apps/ImageViewer.xapp \
-		freebsd-x:Installer:2b812d40b03b:installer/apps/Installer.xapp \
+		freebsd-x:ImageViewer:7e9b91a81f49:imageviewer/apps/ImageViewer.xapp \
+		freebsd-x:Installer:fc34a9278c1c:installer/apps/Installer.xapp \
 		freebsd-x:Mail:de0c9cfb2c63:mail/apps/Mail.xapp \
-		freebsd-x:Maps:62d1ae36b364:maps/apps/Maps.xapp \
-		freebsd-x:MusicPlayer:87d700b3eec2:musicplayer/apps/MusicPlayer.xapp \
+		freebsd-x:Maps:262aa913abd0:maps/apps/Maps.xapp \
+		freebsd-x:MusicPlayer:888c085f6b9d:musicplayer/apps/MusicPlayer.xapp \
 		freebsd-x:Notes:d6299da73189:notes/apps/Notes.xapp \
-		freebsd-x:PDFViewer:bd23dade9b2a:pdfviewer/apps/PDFViewer.xapp \
-		freebsd-x:Recovery:fc00e50dfb80:recovery/apps/Recovery.xapp \
+		freebsd-x:PDFViewer:d09f58b5d4a3:pdfviewer/apps/PDFViewer.xapp \
+		freebsd-x:Recovery:a2255ffbae61:recovery/apps/Recovery.xapp \
 		freebsd-x:Scene3D:a29dc515190e:scene3d/apps/Scene3D.xapp \
-		freebsd-x:Settings:731b55689d8f:settings/apps/Settings.xapp \
-		freebsd-x:TaskManager:5a67b9b07c00:taskmanager/apps/TaskManager.xapp \
+		freebsd-x:Settings:eea0af951905:settings/apps/Settings.xapp \
+		freebsd-x:TaskManager:cb4efd94311a:taskmanager/apps/TaskManager.xapp \
 		freebsd-x:Terminal:aa082dee8133:terminal/apps/Terminal.xapp \
 		freebsd-x:TextEditor:7df8ad330242:texteditor/apps/TextEditor.xapp \
-		freebsd-x:VideoPlayer:e73c223820bd:videoplayer/apps/VideoPlayer.xapp \
-		freebsd-x:Weather:d5983fbb2f65:weather/apps/Weather.xapp \
-		freebsd-x:Welcome:8c66f958079c:welcome/apps/Welcome.xapp \
+		freebsd-x:VideoPlayer:2e3f9d036fb3:videoplayer/apps/VideoPlayer.xapp \
+		freebsd-x:Weather:f0d1be3f3025:weather/apps/Weather.xapp \
+		freebsd-x:Welcome:9788c0a7969a:welcome/apps/Welcome.xapp \
 		freebsd-x:tools:8aaa9259b8e7:tools/tools \
-		freebsd-x:scripts:14455809f68c:scripts/scripts \
+		freebsd-x:scripts:c1c9dad5415d:scripts/scripts \
 		freebsd-x:build:47a521979fb6:build/build
 # END GH_TUPLE
 

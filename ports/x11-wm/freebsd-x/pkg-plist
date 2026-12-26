@@ -87,6 +87,7 @@ include/freebsdx/xkit/app_settings.h
 include/freebsdx/xkit/application.h
 include/freebsdx/xkit/audio_player.h
 include/freebsdx/xkit/calendar.h
+include/freebsdx/xkit/canvas.h
 include/freebsdx/xkit/clipboard.h
 include/freebsdx/xkit/cursor.h
 include/freebsdx/xkit/dialog.h
@@ -109,6 +110,7 @@ include/freebsdx/xkit/menu.h
 include/freebsdx/xkit/natural_order.h
 include/freebsdx/xkit/overlay.h
 include/freebsdx/xkit/overlay_layout.h
+include/freebsdx/xkit/painter.h
 include/freebsdx/xkit/print.h
 include/freebsdx/xkit/print_pdf.h
 include/freebsdx/xkit/render_node.h
@@ -139,6 +141,7 @@ include/freebsdx/xrender/font_atlas.h
 include/freebsdx/xrender/font_manager.h
 include/freebsdx/xrender/image_decoder.h
 include/freebsdx/xrender/memory_allocator.h
+include/freebsdx/xrender/raster.h
 include/freebsdx/xrender/svg_engine.h
 include/freebsdx/xrender/text_shaper.h
 include/freebsdx/xrender/texture.h
@@ -267,4 +270,8 @@ share/freebsdx/x-hangul/XHangul-Light.ttf
 share/freebsdx/x-hangul/XHangul-Regular.ttf
 share/freebsdx/x-hangul/XHangulMono-Bold.ttf
 share/freebsdx/x-hangul/XHangulMono-Regular.ttf
+share/freebsdx/x-hangul/XHangulRound-Bold.ttf
+share/freebsdx/x-hangul/XHangulRound-Regular.ttf
+share/freebsdx/x-hangul/XHangulSerif-Bold.ttf
+share/freebsdx/x-hangul/XHangulSerif-Regular.ttf
 @dir(root,wheel,0700) /var/db/xblued
