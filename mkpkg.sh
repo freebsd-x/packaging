@@ -117,6 +117,9 @@ P="$STAGE$PREFIX"
 
 echo "=> staging into $STAGE"
 meson install --no-rebuild --quiet -C "$BUILD" --destdir "$STAGE"
+for f in LICENSE third-party.txt; do
+    [ -s "$P/share/freebsdx/licenses/$f" ] || die "the licence texts are missing ($f): no package without them"
+done
 
 # The boot services. freebsdx's own rc.d (boot straight into the desktop) is
 # left out: it still starts the old xserver binary.

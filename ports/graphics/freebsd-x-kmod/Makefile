@@ -12,8 +12,9 @@ WWW=		https://github.com/freebsd-x/xdrm
 
 LICENSE=	BSD2CLAUSE MIT
 LICENSE_COMB=	multi
-LICENSE_FILE_BSD2CLAUSE=	${WRKSRC}/LICENSE
-LICENSE_FILE_MIT=	${WRKSRC_xtfs}/LICENSE
+# (Each with what it has from others: the post-extract below puts them together.)
+LICENSE_FILE_BSD2CLAUSE=	${WRKDIR}/LICENSE.xdrm
+LICENSE_FILE_MIT=	${WRKDIR}/LICENSE.xtfs
 
 ONLY_FOR_ARCHS=	amd64
 ONLY_FOR_ARCHS_REASON=	only developed and tested on amd64
@@ -29,6 +30,10 @@ GH_TUPLE=	freebsd-x:xtfs:cd0ed45e16ed:xtfs
 
 MODULES=	xdrm xdrm_fb xdrm_intel xdrm_radeon
 PLIST_FILES=	${MODULES:S,^,${KMODDIR}/,:S,$,.ko,} ${KMODDIR}/xtfs.ko
+
+post-extract:
+	${CAT} ${WRKSRC}/LICENSE ${WRKSRC}/LICENSE.third-party > ${WRKDIR}/LICENSE.xdrm
+	${CAT} ${WRKSRC_xtfs}/LICENSE ${WRKSRC_xtfs}/LICENSE.third-party > ${WRKDIR}/LICENSE.xtfs
 
 post-build:
 	${SETENV} ${MAKE_ENV} ${MAKE_CMD} -C ${WRKSRC_xtfs}/kernel

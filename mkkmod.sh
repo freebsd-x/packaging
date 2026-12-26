@@ -104,6 +104,15 @@ done
 [ -f "$WORK/xtfs/kernel/xtfs.ko" ] || die "the build made no xtfs.ko"
 install -m 555 "$WORK/xtfs/kernel/xtfs.ko" "$STAGE$MODDIR/"
 
+# The licence texts go with the modules, as a port's do.
+LICDIR=/usr/local/share/licenses/$NAME-$VERSION
+install -d -m 755 "$STAGE$LICDIR"
+for r in xdrm:src xtfs:xtfs; do
+    for f in LICENSE LICENSE.third-party; do
+        install -m 444 "$WORK/${r#*:}/$f" "$STAGE$LICDIR/${r%:*}-$f" || die "${r%:*} has no $f"
+    done
+done
+
 cat > "$WORK/+MANIFEST" <<EOF
 name: "$NAME"
 version: "$VERSION"
@@ -142,7 +151,7 @@ EOF
 {
     echo "@owner root"
     echo "@group wheel"
-    (cd "$STAGE" && find ".$MODDIR" -type f | sed 's|^\./|/|' | sort)
+    (cd "$STAGE" && find ".$MODDIR" ".$LICDIR" -type f | sed 's|^\./|/|' | sort)
 } > "$WORK/plist"
 
 mkdir -p "$OUTDIR"
@@ -150,5 +159,5 @@ echo "=> creating $NAME-$VERSION.pkg"
 pkg create -T 0 -l 3 -M "$WORK/+MANIFEST" -p "$WORK/plist" -r "$STAGE" -o "$OUTDIR"
 PKGFILE="$OUTDIR/$NAME-$VERSION.pkg"
 [ -f "$PKGFILE" ] || die "pkg create did not produce $PKGFILE"
-echo "   $PKGFILE ($(($(stat -f %z "$PKGFILE") / 1024)) KB: $(grep -c '^/' "$WORK/plist") modules)"
+echo "   $PKGFILE ($(($(stat -f %z "$PKGFILE") / 1024)) KB: $(grep -c '\.ko$' "$WORK/plist") modules)"
 echo "=> install: sudo $HERE/install.sh $PKGFILE"
