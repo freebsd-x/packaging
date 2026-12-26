@@ -4,7 +4,7 @@
 # root helper (xinstalld; its pages have their own test, e2e `installer`), take the stick
 # away, start from the disk, and sign in. Then two starts that failed are made up: Recovery
 # must come by itself, and the system it repaired start again, an earlier version of it, with
-# the password it set; and people's files are copied to a stick, a second made-up disk; and the repaired system installs an update of FreeBSD's, made up too. No network, no disk of this computer's.
+# the password it set; and the system is reset to how it was installed, and started; and people's files are copied to a stick, a second made-up disk; and the repaired system installs an update of FreeBSD's, made up too. No network, no disk of this computer's.
 #   sudo sh packaging/test-installer.sh [-e] image outdir
 # -e: with the disk encrypted. Its password is typed at each start, and changed in the first; and in a last one a wrong
 # one, each time the loader asks (six times: three while it looks for the pool, three
@@ -126,14 +126,26 @@ tell
 good=1
 grep -q "LIVE: went back ok" "$LOG" && grep -q "LIVE: desktop ok" "$LOG" || good=
 for w in "update source ok" "update found ok" "update installed ok" "restore point ok"; do grep -q "LIVE: $w" "$LOG" || { say "FAIL no word of: $w"; good=; }; done
+for w in "reset ok" "starts it ok" "nothing added since ok"; do grep -q "LIVE: $w" "$OUT/serial-3.log" || { say "FAIL no word of: $w"; good=; }; done
+say "=> the system reset to how it was installed"
+start serial-5.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
+open_disk "shorter horse"
+wait_for "wait: sign-in" 200 || say "no word that the sign-in screen is up"
+python3 "$HERE/test-live-type.py" $VNC trythis 2>> "$OUT/snap.err"		# (the password of when it was reset)
+wait_for "wait: signed-in" 90 || say "no word that somebody signed in"
+snap 6-reset
+wait_for end 120 || snap 6-late
+off 60
+tell
+for w in "desktop ok" "people and files stayed ok" "its packages ok"; do grep -q "LIVE: $w" "$LOG" || { say "FAIL no word of: $w"; good=; }; done
 if [ -n "$LOCK" ]; then
     grep -q "LIVE: disk password changed ok" "$OUT/serial-2.log" || { say "FAIL the disk's password was not changed"; good=; }
     for n in 2 4; do grep -q "LIVE: encrypted ok" "$OUT/serial-$n.log" || { say "FAIL start $n was not encrypted"; good=; }; done
     say "=> somebody who doesn't know the disk's password"
-    start serial-5.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
+    start serial-6.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
     open_disk "a wrong one" 6
     wait_for "wait: recovery" 200 || say "no word that Recovery is up"
-    snap 6-no-password
+    snap 7-no-password
     wait_for end 60
     off 60
     tell

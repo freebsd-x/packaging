@@ -406,6 +406,17 @@ same "$ann/hers" "$(seq 1 12000000 | md5)" "a file system of her own"
 [ -e "$sam/secret" ] && say "FAIL a link was followed"
 [ -d "$sam/.cache" ] && say "FAIL the cache was copied"
 umount /media/ada0s1; umount /media/ada0s2
+# The system as it was installed, with today's accounts: made, and looked into. (Going back,
+# after it, is what the next start is; the one after that starts this.)
+grep -q "^fresh" /var/run/freebsdx-recovery.list && say "can be reset, it says" || say "FAIL it does not say that it can be reset"
+echo what=reset | run reset
+if mkdir -p /tmp/r && zpool import -f -N -R /tmp/r zroot && e=$(zfs list -H -o name -r zroot/ROOT | grep '/reset\.') && mount -t zfs "$e" /tmp/r; then
+    [ "$(zpool get -H -o value bootfs zroot)" = "$e" ] && say "starts it ok" || say "FAIL the computer does not start the reset system"
+    [ ! -e /tmp/r/var/db/fbx-added ] && [ ! -e /tmp/r/etc/rc.local ] && say "nothing added since ok" || say "FAIL the reset system has what was added later"
+    cp /etc/rc.local.installed /tmp/r/etc/rc.local && chmod 755 /tmp/r/etc/rc.local && sed -i '' '/^ttyu0/s/onifconsole/off/' /tmp/r/etc/ttys
+    umount /tmp/r
+else say "FAIL no reset system"; fi
+zpool export zroot || say "FAIL the reset system's disk is still in use"
 printf 'what=goback\nenv=before-try\n' | run goback
 printf 'what=password\nlogin=sam\npassword_hash=%s\n' "$(openssl passwd -6 trythat)" | run password
 zpool list 2>&1 | grep zroot && say "FAIL the disk was not let go of"
@@ -438,6 +449,15 @@ id sam | grep wheel | grep -q video || say "FAIL sam's groups: $(id sam)"
 [ "$(stat -f '%Su %Lp' /home/sam)" = "sam 700" ] || say "FAIL sam's folder: $(stat -f '%Su %Lp' /home/sam)"
 awk -F: '$1 == "root" && $2 !~ /^\*/ { exit 1 }' /etc/master.passwd || say "FAIL root can sign in"
 awk -F: '$2 == "" { bad = 1 } END { exit bad }' /etc/master.passwd || say "FAIL an account with no password"
+if bectl list -H | awk '$1 ~ /^reset\./ && $2 ~ /N/ { ok = 1 } END { exit !ok }'; then
+    # The last start: the reset system. (What's above is true of it too: sam signs in, the name, the clock.)
+    say "the reset system starts ok"
+    [ ! -e /var/db/fbx-added ] || say "FAIL it has what was added later"
+    [ "$(cat /home/sam/편지.txt)" = dear ] && [ "$(stat -f %Su /home/ann/hers)" = ann ] && id ann > /dev/null && say "people and files stayed ok" || say "FAIL somebody or their files are gone"
+    pkg check -d -a -q && pkg check -s -q freebsd-x && say "its packages ok" || say "FAIL the reset system's packages"
+    bectl list; echo "==== freebsdx.log"; tail -40 /var/log/freebsdx.log
+    say end; sleep 5; poweroff; exit
+fi
 [ ! -e /etc/freebsdx-live ] || say "FAIL it thinks it is the stick"
 # (Neither the installer nor, at the fourth start, Recovery leaves what lets "live" in unasked.)
 for m in live recovery; do
@@ -471,10 +491,13 @@ say "packages $(pkg info -q | wc -l | tr -d ' '), $(zpool list -H -o size,alloc,
 zfs list; cat /etc/fstab /etc/rc.conf; cat /usr/local/etc/freebsdx/first-start
 zpool status zroot; bectl list
 # What a reset goes back to: there, with the desktop and without anybody's account.
-shot=/.zfs/snapshot/as-installed
+# (Its name moves to another version when one is gone back to or reset to.)
+shot=/tmp/as-installed; mkdir -p $shot
+mount -t zfs -o ro "$(zfs list -H -t snapshot -o name -r zroot/ROOT | grep '@as-installed$')" $shot || say "FAIL no snapshot of the system as installed"
 if [ -x $shot/usr/local/bin/freebsdx ] && ! awk -F: '$3 >= 1000 && $3 < 60000 { found = 1 } END { exit !found }' $shot/etc/passwd &&
     grep -q '^root:\*:' $shot/etc/master.passwd; then say "the system as installed is kept ok"
 else say "FAIL the system as installed isn't kept"; fi
+umount $shot
 kenv freebsdx_starts || say "FAIL the boot menu does not count"
 if [ -n "$again" ]; then
     bectl list -H | awk '$1 == "before-try" && $2 ~ /N/ { ok = 1 } END { exit !ok }' && say "went back ok" || say "FAIL it did not go back"
@@ -493,8 +516,10 @@ if [ -n "$again" ]; then
     [ -n "$be" ] && at=$(bectl mount "$be") && [ "$(pkg -r "$at" query %v FreeBSD-libbegemot)" = "$old" ] && bectl umount "$be" && say "restore point ok" || say "FAIL no way back from the update"
     unset FBX_UPDATE_BASE
     pkg check -s -q FreeBSD-libbegemot || say "FAIL the updated files are not right"
+    e=$(bectl list -H | awk '$1 ~ /^reset\./ { print $1; exit }')
+    [ -n "$e" ] && bectl activate "$e" && say "reset system next" || say "FAIL no reset system to start"
 else
-    bectl create before-try && touch /var/db/fbx-try-again && bectl mount before-try /mnt > /dev/null &&
+    touch /var/db/fbx-added; bectl create before-try && touch /var/db/fbx-try-again && bectl mount before-try /mnt > /dev/null &&
         touch /mnt/var/db/fbx-try-again && bectl umount before-try || say "FAIL a version to go back to"
     # What Recovery copies to a stick later. Ann, with a file system of her own as adduser(8)
     # makes them, isn't in the version gone back to: sam is alone at the sign-in screen there.
