@@ -60,6 +60,7 @@ bin/xwayland-bridge
 bin/xwebview
 etc/newsyslog.conf.d/freebsdx.conf
 etc/rc.d/freebsdx_started
+etc/rc.d/freebsdx_wifi
 etc/rc.d/xblued
 etc/rc.d/xsessiond
 etc/syslog.d/freebsdx.conf

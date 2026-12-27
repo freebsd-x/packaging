@@ -124,7 +124,7 @@ done
 # The boot services. freebsdx's own rc.d (boot straight into the desktop) is
 # left out: it still starts the old xserver binary.
 install -d -m 755 "$P/etc/rc.d"
-for svc in xsessiond xblued freebsdx_started; do
+for svc in xsessiond xblued freebsdx_started freebsdx_wifi; do
     install -m 755 "$SRC/core/xserver/rc.d/$svc" "$P/etc/rc.d/$svc"
 done
 # The system log: the desktop's events and xsessiond, in /var/log/freebsdx.log.

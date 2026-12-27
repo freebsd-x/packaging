@@ -184,13 +184,14 @@ chmod +x "$w/rpkg"
 refresh() {    # when this system started [a pkg for the partition]
     : > "$w/rlog"
     FBX_UPDATE_PKG="$w/pkg" FBX_UPDATE_RPKG="${2:-$w/rpkg}" FBX_UPDATE_RECOVERY="$rec" FBX_UPDATE_RDONE="$w/rdone" FBX_UPDATE_RLOG="$w/rlog" FBX_UPDATE_BOOTED="$1" TMPDIR="$w" \
+        FBX_UPDATE_NETS="$w/nets" FBX_UPDATE_ZPOOL="$w/zpool" \
         sh "$updater" recovery < /dev/null || true
 }
 rhas() { echo "$(cat "$rec/usr/local/share/fbx/version") $(cat "$rec/usr/local/share/fbx/freebsd") $(ls "$rec/etc")"; }
 want() { [ "$2" = "$3" ] && echo "ok   $1" || { echo "FAIL $1: $2, not $3" >&2; cat "$w/rlog" >&2; exit 1; }; }
 now=$(($(date +%s) + 60)); here=$(cat "$w/root/usr/local/share/fbx/version") fb=$(of)
 refresh "$now"; want "recovery: one that never was whole is left alone" "$(rhas)" "1.0.1 15.2 "
-: > "$rec/etc/freebsdx-recovery"
+: > "$rec/etc/freebsdx-recovery"; touch -t 202601020304 "$rec/etc/freebsdx-recovery"
 refresh 1000; want "recovery: not before a start with the new version" "$(rhas)" "1.0.1 15.2 freebsdx-recovery"
 refresh "$now"; want "recovery: waits where the fetched packages are gone" "$(rhas)" "1.0.1 15.2 freebsdx-recovery"
 # (From a folder pkg keeps no copy. Fetched, there's one, by a name with a sum, and a link to it.)
@@ -205,6 +206,11 @@ P
 chmod +x "$w/badpkg"
 refresh "$now" "$w/badpkg"; want "recovery: stopped halfway, it isn't offered" "$(rhas)" "1.0.1 15.2 "
 refresh "$now"; want "recovery: and made good the next time" "$(rhas)" "$here $fb freebsdx-recovery"
+want "recovery: its mark is as old as it was" "$(stat -f %Sm -t %Y%m%d%H%M "$rec/etc/freebsdx-recovery")" 202601020304
 [ ! -e "$w/rdone.half" ] && [ -s "$w/rdone" ] || { echo "FAIL recovery: not noted" >&2; exit 1; }
 refresh "$now"; want "recovery: nothing to do" "$(wc -c < "$w/rlog" | tr -d ' ')" 0
+echo secret > "$w/nets"; printf '#!/bin/sh\nprintf "%%b" "$(cat %s/on)"\n' "$w" > "$w/zpool"; chmod +x "$w/zpool"
+: > "$w/on"; refresh "$now"; want "recovery: nor where it can't be told" "$(ls "$rec/etc")" freebsdx-recovery
+echo 'zroot\t9G\n\t/dev/ada0p4.eli\t9G' > "$w/on"; refresh "$now"; want "recovery: no Wi-Fi passwords from an encrypted disk" "$(ls "$rec/etc")" freebsdx-recovery
+echo 'zroot\t9G\n\t/dev/gpt/fbx-system\t9G' > "$w/on"; refresh "$now"; want "recovery: the Wi-Fi networks, for root alone" "$(cat "$rec/etc/wpa_supplicant.conf") $(stat -f %Lp "$rec/etc/wpa_supplicant.conf") $(ls "$rec/etc" | wc -l | tr -d ' ')" "secret 600 2"
 [ -z "$(find "$w" -maxdepth 1 -name 'freebsdx-recovery.*')" ] && echo "ok   recovery: nothing left behind" || { echo "FAIL recovery: something is left" >&2; exit 1; }
