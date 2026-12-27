@@ -149,3 +149,26 @@ freebsd 15.2p3 other; mv "$w/repos/FreeBSD-X.conf" "$w/off"; update check availa
 same "FreeBSD: also without an update source for the desktop" "$(of)" 15.2p3; mv "$w/off" "$w/repos/FreeBSD-X.conf"
 sleep 1     # (a restore point is named by the second)
 freebsd 15.2p4 other; touch "$w/be.full"; update install failed "restore point"; same "FreeBSD: no restore point, no update" "$(of)" 15.2p3; rm "$w/be.full"
+
+# The loader's two copies on the EFI partition: renewed with FreeBSD, when they're its own.
+e="$w/efi" l="$w/root/usr/local/share/fbx/loader.efi"
+export FBX_UPDATE_EFI="$e" FBX_UPDATE_LOADER="$l" FBX_UPDATE_PENDING="$w/pending"
+mkdir -p "$e/EFI/BOOT" "$e/EFI/freebsd" "$w/b/usr/local/share/fbx"
+loader() {    # version of FreeBSD, what its loader is
+    echo "$2" > "$w/b/usr/local/share/fbx/loader.efi"
+    mkdir -p "$w/b/usr/local/share/fbx"; echo "$1" > "$w/b/usr/local/share/fbx/freebsd"
+    sed "s/^name: .*/name: \"FreeBSD-runtime\"/; s/^version: .*/version: \"$1\"/; s|^origin: .*|origin: \"base/FreeBSD-runtime\"|" "$w/manifest" > "$w/bm"
+    printf '/usr/local/share/fbx/%s\n' freebsd loader.efi > "$w/bp"; pkg create -M "$w/bm" -p "$w/bp" -r "$w/b" -o "$w/bdist"
+    sh "$mkrepo" -k "$w/other.key" -o "$w/brepo" "$w/bdist/FreeBSD-runtime-$1.pkg" >/dev/null
+    sleep 1; }
+one() { cat "$e/EFI/freebsd/loader.efi"; }
+two() { cat "$e/EFI/BOOT/BOOTX64.EFI"; }
+none_left() { [ -z "$(find "$e" -name '*.new')" ] && [ "$(ls "$w/pending" 2>/dev/null)" = "$1" ] || { echo "FAIL $2: something is left" >&2; find "$e" "$w/pending" >&2; exit 1; }; }
+loader 15.2p5 first; update install installed; cp "$l" "$e/EFI/BOOT/BOOTX64.EFI"; cp "$l" "$e/EFI/freebsd/loader.efi"
+loader 15.2p6 second; update check available; same "loader: check changes nothing" "$(one) $(two)" "first first"
+update install installed; same "loader: both renewed" "$(one) $(two)" "second second"; none_left "" "loader: renewed"
+loader 15.2p7 second; update install installed; same "loader: the same one again" "$(one) $(two)" "second second"
+echo signed > "$e/EFI/BOOT/BOOTX64.EFI"; loader 15.2p8 third; update install installed; same "loader: not somebody's own" "$(one) $(two)" "third signed"; none_left "" "loader: somebody's own"
+cp "$l" "$e/EFI/BOOT/BOOTX64.EFI"; chmod 555 "$e/EFI/freebsd"; loader 15.2p9 fourth; : > "$w/pending"; update install installed
+same "loader: can't be written, and the update is there" "$(one) $(two) $(of)" "third third 15.2p9"; chmod 755 "$e/EFI/freebsd"; none_left "$w/pending" "loader: can't be written"
+loader 15.2p10 fifth; update install installed; same "loader: made good the next time" "$(one) $(two)" "fifth fifth"; none_left "" "loader: made good"
