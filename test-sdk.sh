@@ -54,6 +54,30 @@ wait $a || bad=1
 wait $b || bad=1
 [ $bad = 0 ] || exit 1
 
+# The example apps Code offers, each from the copy the package brings, two at a time.
+sdk=$u/share/freebsdx/sdk
+examples=$(sed -n 's/^\(examples\/[^|]*\)|.*/\1/p' "$sdk/examples/list.txt" 2>/dev/null)
+[ -n "$examples" ] || fail "the package has no list of examples"
+example() {
+    n=${1##*/}
+    cp -R "$sdk/$1" "$w/$n" && [ -x "$w/$n/bundle.sh" ] || fail "$n isn't whole"
+    { cd "$w/$n" && clean meson setup build && clean ninja -C build -j2; } > "$w/$n.txt" 2>&1 || fail "$n doesn't build" "$w/$n.txt"
+    ! grep -q 'warning:' "$w/$n.txt" || fail "$n builds with warnings" "$w/$n.txt"
+    cd "$w"; echo "ok   $n builds"
+}
+names='' waiting=''
+for e in $examples; do
+    names="$names ${e##*/}"
+    example "$e" & waiting="$waiting $!"
+    set -- $waiting
+    if [ $# = 2 ]; then
+        for p; do wait "$p" || bad=1; done
+        waiting=''
+    fi
+done
+for p in $waiting; do wait "$p" || bad=1; done
+[ $bad = 0 ] || exit 1
+
 clean freebsdx --headless > "$w/desktop.txt" 2>&1 & desktop=$!
 i=0
 while [ ! -S "$w/x.sock" ]; do
@@ -61,7 +85,7 @@ while [ ! -S "$w/x.sock" ]; do
     sleep 0.5
 done
 sleep 1
-for n in timer pad; do
+for n in timer pad $names; do
     clean "$w/$n/build/$n" > "$w/$n-run.txt" 2>&1 & app=$!
     i=0
     until grep -q 'Painting frame' "$w/$n-run.txt"; do
