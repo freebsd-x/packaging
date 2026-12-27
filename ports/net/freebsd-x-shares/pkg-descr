@@ -1,0 +1,6 @@
+xsmb, with which FreeBSD-X's Files opens folders shared by other computers:
+Windows, network disks (NAS), and Samba. It speaks SMB 2 and 3 through Samba's
+libsmbclient, and runs as the user, in a sandbox, only while a folder is open.
+
+Its own source is under the MIT licence; linked with libsmbclient, the program
+is passed on under the GPL, version 3.

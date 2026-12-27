@@ -8,6 +8,7 @@ release bundles and boot images. Developer and test tools live in
 |---------------|--------|--------------|
 | `mkpkg.sh`    | you    | Builds `dist/freebsd-x-<version>.pkg` from a meson build folder (`-g`: also `freebsd-x-dbg`) |
 | `mkkmod.sh`   | you    | Builds `dist/freebsd-x-kmod-<version>.pkg`: the xdrm kernel modules |
+| `mkshares.sh` | you    | Builds `dist/freebsd-x-shares-<version>.pkg`: `xsmb`, with which Files opens other computers' shared folders (linked with Samba, so GPLv3, and a package of its own) |
 | `install.sh`  | root   | Installs or upgrades the packages, sets up the services; `-u` removes them |
 | `mkrepo.sh`   | you    | Builds a signed pkg repository from `dist/`, so machines install and upgrade with `pkg` |
 | `release.sh`  | you    | Packs every app as an `.xpkg` bundle, signs them, writes `catalog.json` |
@@ -19,7 +20,7 @@ release bundles and boot images. Developer and test tools live in
 | `mkffmpeg.sh` | you   | Builds FreeBSD-X's own ffmpeg, without its GPL parts (LGPL) |
 | `test-live.sh` | root  | Starts such an image in a virtual machine and signs in |
 | `test-bios.py` | you   | Starts such an image in QEMU, with a BIOS and with UEFI, and looks at the screen |
-| `ports/`      | —      | The FreeBSD ports: `x11-wm/freebsd-x`, `graphics/freebsd-x-kmod`; `ports/update.sh` pins them |
+| `ports/`      | —      | The FreeBSD ports: `x11-wm/freebsd-x`, `graphics/freebsd-x-kmod`, `net/freebsd-x-shares`; `ports/update.sh` pins them |
 
 Trying it on a machine other than the development laptop:
 [ANOTHER-MACHINE.md](ANOTHER-MACHINE.md) (what to take, what to try, and
@@ -211,6 +212,7 @@ repos, not from a checkout:
 |------|--------|
 | `x11-wm/freebsd-x`       | the desktop: one meson build over the manifest's repos, each a `GH_TUPLE` pinned to a commit |
 | `graphics/freebsd-x-kmod` | the xdrm kernel modules (`USES=kmod`), versioned by the kernel they are built for |
+| `net/freebsd-x-shares` | `xsmb`, built from one file of `xserver`, with the `protocol` and `build` commits named; needs Samba |
 
 The desktop port fetches each repo into the manifest's path and links the
 build repo's `meson.build` to the top, as `repo sync` does. It passes
@@ -237,7 +239,7 @@ Build them with poudriere, using `ports/` as an overlay:
 
 ```sh
 poudriere ports -c -p fbx -m null -M /path/to/packaging/ports
-poudriere bulk -j <jail> -O fbx x11-wm/freebsd-x graphics/freebsd-x-kmod
+poudriere bulk -j <jail> -O fbx x11-wm/freebsd-x graphics/freebsd-x-kmod net/freebsd-x-shares
 ```
 
 Or straight from the overlay, without poudriere:

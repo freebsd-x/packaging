@@ -9,6 +9,7 @@
 # and packaging, which aren't built, ng_ubt, a kernel module of its own, and
 # xdrm's kernel side, which is the kmod port), each at its origin/main and in the manifest's path. DISTVERSION =
 # the project version + the date of the newest commit pinned.
+# net/freebsd-x-shares: the protocol, xserver and build commits of the first, and the latest's date.
 # graphics/freebsd-x-kmod: xdrm's and xtfs's origin/main, and the later one's date.
 #
 # Only pushed commits can be fetched, so origin/main is used, not HEAD: a
@@ -22,6 +23,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 MANIFEST="$ROOT/manifest/default.xml"
 DESKTOP="$HERE/x11-wm/freebsd-x"
 KMOD="$HERE/graphics/freebsd-x-kmod"
+SHARES="$HERE/net/freebsd-x-shares"
 SKIP="manifest packaging ng_ubt"
 
 FETCH=1
@@ -78,6 +80,18 @@ open(path, "w").write(s)
 EOF
 echo "=> x11-wm/freebsd-x $base.$newest ($n repos)"
 
+# ── net/freebsd-x-shares ──────────────────────────────────────────────────────
+sd=0
+for r in protocol:include xserver:core/xserver build:build; do
+    h=$(pin "${r#*:}")
+    d=$(when "${r#*:}")
+    [ "$d" -le "$sd" ] || sd=$d
+    sed -i '' -e "s/\(freebsd-x:${r%%:*}:\)[0-9a-f]*:/\1$h:/" "$SHARES/Makefile"
+    grep -q "freebsd-x:${r%%:*}:$h:" "$SHARES/Makefile" || die "the shares port's ${r%%:*} commit was not set"
+done
+sed -i '' -e "s/^DISTVERSION=.*/DISTVERSION=	$base.$sd/" "$SHARES/Makefile"
+echo "=> net/freebsd-x-shares $base.$sd"
+
 # ── graphics/freebsd-x-kmod ───────────────────────────────────────────────────
 # The version takes the later commit's date of the two, as mkkmod.sh's does.
 xh=$(pin kernel/xdrm)
@@ -92,7 +106,7 @@ grep -q "freebsd-x:xtfs:$th:" "$KMOD/Makefile" || die "the kmod port's xtfs comm
 echo "=> graphics/freebsd-x-kmod xdrm $xh, xtfs $th ($xd)"
 
 if [ "$FETCH" -eq 1 ]; then
-    for port in "$DESKTOP" "$KMOD"; do
+    for port in "$DESKTOP" "$KMOD" "$SHARES"; do
         echo "=> distinfo: ${port#"$HERE"/}"
         make -C "$port" makesum DISTDIR="${DISTDIR:-$HERE/.distfiles}" >/dev/null
     done

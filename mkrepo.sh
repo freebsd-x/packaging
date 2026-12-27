@@ -33,9 +33,9 @@ shift $((OPTIND - 1))
 [ -r "$key" ] || { echo "mkrepo: can't read $key" >&2; exit 1; }
 
 if [ $# -eq 0 ]; then
-    # The newest of each package: freebsd-x, freebsd-x-dbg, freebsd-x-kmod.
+    # The newest of each package: freebsd-x, freebsd-x-dbg, freebsd-x-kmod, freebsd-x-shares.
     set --
-    for name in freebsd-x freebsd-x-dbg freebsd-x-kmod; do
+    for name in freebsd-x freebsd-x-dbg freebsd-x-kmod freebsd-x-shares; do
         newest=$(ls -t "$here"/dist/"$name"-[0-9]*.pkg 2>/dev/null | head -1)
         [ -n "$newest" ] && set -- "$@" "$newest"
     done
