@@ -144,7 +144,8 @@ if [ -n "$IMG" ]; then
 fi
 
 say "the list"
-( cd "$OUT" && sha256 -r -- * | grep -v ' SHA256SUMS$' > SHA256SUMS )
+# (Two spaces between: a Mac's shasum takes no line with one.)
+( cd "$OUT" && sha256 -r -- * | grep -v ' SHA256SUMS$' | sed 's/ /  /' > SHA256SUMS )
 files=$(ls "$OUT" | wc -l | tr -d ' ')
 [ "$files" -le 1000 ] || die "$files files: a GitHub release takes 1000"
 big=$(find "$OUT" -type f -size +$((MAX * 2048)) | head -1)
