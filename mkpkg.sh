@@ -158,7 +158,7 @@ echo "=> resolving runtime dependencies"
 : > "$WORK/libs"
 while read -r f; do
     readelf -d "$f" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' > "$WORK/needed"
-    LD_LIBRARY_PATH="$P/lib" ldd -f '%o %p\n' "$f" 2>/dev/null |
+    LD_LIBRARY_PATH="$P/lib:$P/lib/freebsdx/ffmpeg/lib" ldd -f '%o %p\n' "$f" 2>/dev/null |
         awk 'NR==FNR { want[$1]; next } ($1 in want) && $2 ~ /^\// { print $2 }' \
             "$WORK/needed" - >> "$WORK/libs" || true
     # A library with no name of its own (pdfium's) is asked for by its whole path.
@@ -169,6 +169,10 @@ while read -r lib; do
     pkg which -q "$lib" 2>/dev/null || echo "mkpkg: warning: no package owns $lib" >&2
 done | sort -u > "$WORK/deppkgs"
 echo "   $(wc -l < "$WORK/deppkgs" | tr -d ' ') packages"
+# With an ffmpeg of our own in it, FreeBSD's (GPL) isn't to come along.
+if [ -d "$P/lib/freebsdx/ffmpeg" ] && grep '^ffmpeg-' "$WORK/deppkgs"; then
+    die "something in it still asks for FreeBSD's ffmpeg"
+fi
 
 # ── Debug info: out of the binaries, into the -dbg stage ──────────────────────
 # The symbol tables stay, so crash backtraces still name functions; the DWARF

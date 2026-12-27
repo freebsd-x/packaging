@@ -118,6 +118,13 @@ if [ -n "$SRC" ]; then
     q rquery -a '%n %v|%o|%L' | awk -F'|' '$3 ~ /GPL|MPL|CDDL|GFDL|EUPL|EPL/ { print ($2 ~ /^base\// ? substr($1, 1, index($1, " ") - 1) ":" : $1) }' | sort -u > "$chk/need"
     awk 'NR == FNR { have[$0] = 1; sub(/: .*/, ":"); have[$0] = 1; next } !($0 in have)' "$SRC/SOURCES.txt" "$chk/need" > "$chk/missing"
     [ ! -s "$chk/missing" ] || { cat "$chk/missing" >&2; die "their source is not in $SRC: run mksources.sh for these packages"; }
+    # (FreeBSD-X's own ffmpeg is in its package, not one of its own.)
+    for f in "$OUT"/freebsd-x-[0-9]*.pkg; do
+        [ -f "$f" ] || continue
+        ff=$(tar -xOf "$f" /usr/local/lib/freebsdx/ffmpeg/licence/SOURCE 2>/dev/null | cut -d' ' -f1) || true
+        if [ -z "$ff" ] && pkg query -F "$f" %Fp | grep -q '^/usr/local/lib/freebsdx/ffmpeg/lib/libavcodec'; then die "$f has ffmpeg, but doesn't say of which source"; fi
+        [ -z "$ff" ] || grep -qF "freebsd-x/ffmpeg/$ff," "$SRC/SOURCES.txt" || die "$ff's source is not in $SRC: run mksources.sh for these packages"
+    done
     cp "$SRC"/freebsd-x-sources.tar* "$SRC/SOURCES.txt" "$OUT/"
     echo "   of $(wc -l < "$chk/need" | tr -d ' ') packages"
 fi

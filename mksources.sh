@@ -11,7 +11,8 @@
 # Whoever passes on a program under the GPL, LGPL, MPL, CDDL or GFDL must pass on its
 # source. For each such package from the ports collection: the port as it was at the
 # commit the package was built from (its Makefile and patches), and the archives its
-# distinfo names, each checked against the SHA256 there. FreeBSD's own packages (ZFS,
+# distinfo names, each checked against the SHA256 there. FreeBSD-X's own ffmpeg (LGPL, made
+# by mkffmpeg.sh) says in the package what it was made from. FreeBSD's own packages (ZFS,
 # diff3…) are not fetched here: SOURCES.txt names the release their source is in.
 #
 # outdir gets freebsd-x-sources.tar[.aa, .ab…] and SOURCES.txt. Nothing is published.
@@ -63,6 +64,23 @@ grep -v '|base/' "$WORK/copyleft" > "$WORK/ports" || true
 [ -s "$WORK/ports" ] || die "no package here needs its source: is $PKGS the right folder?"
 ! awk -F'|' '$4 == "-"' "$WORK/ports" | grep . >&2 || die "packages that don't say their ports commit"
 echo "   $(wc -l < "$WORK/all" | tr -d ' ') packages; $(wc -l < "$WORK/ports" | tr -d ' ') from ports need their source, $(wc -l < "$WORK/base" | tr -d ' ') from FreeBSD itself"
+
+# ffmpeg, in FreeBSD-X's package: "archive sha256 address", with its recipe beside it.
+FF=usr/local/lib/freebsdx/ffmpeg own=0
+for f in "$PKGS"/freebsd-x-[0-9]*.pkg; do
+    [ -f "$f" ] || continue
+    pkg query -F "$f" %Fp | grep -q "^/$FF/lib/libavcodec" || continue
+    mkdir -p "$WORK/ffmpeg"
+    for n in SOURCE mkffmpeg.sh COPYING.LGPLv2.1 LICENSE.md; do
+        tar -xOf "$f" "/$FF/licence/$n" > "$WORK/ffmpeg/$n" 2>/dev/null && [ -s "$WORK/ffmpeg/$n" ] || die "$f has ffmpeg, but not its licence/$n"
+    done
+    read -r ff_file ff_sum ff_url < "$WORK/ffmpeg/SOURCE"
+    case $ff_file in ffmpeg-[0-9]*.tar.xz) ;; *) die "$f: ffmpeg's SOURCE isn't as expected" ;; esac
+    case $ff_file$ff_sum in *[!A-Za-z0-9._-]*) die "$f: ffmpeg's SOURCE isn't as expected" ;; esac
+    [ "$ff_url" = "https://ffmpeg.org/releases/$ff_file" ] && [ ${#ff_sum} -eq 64 ] || die "$f: ffmpeg's SOURCE isn't as expected"
+    own=1
+    echo "   and FreeBSD-X's own ffmpeg: $ff_file"
+done
 
 # ── The ports, as they were ───────────────────────────────────────────────────
 echo "=> the ports at the packages' commits"
@@ -141,6 +159,13 @@ while IFS='|' read -r f rest; do
     ln "$CACHE/distfiles/$f" "$S/distfiles/$f" 2>/dev/null || cp "$CACHE/distfiles/$f" "$S/distfiles/$f"
 done < "$WORK/fetch"
 
+if [ $own -eq 1 ]; then
+    sh "$WORK/get" "$ff_file" "$ff_sum" "$CACHE" "${ff_url%/*}" "$WORK/failed"
+    [ ! -s "$WORK/failed" ] || die "$ff_url isn't there, or not what the package says"
+    mkdir -p "$S/freebsd-x/ffmpeg"
+    cp "$WORK"/ffmpeg/* "$CACHE/distfiles/$ff_file" "$S/freebsd-x/ffmpeg/"
+fi
+
 # ── What it is, and one file of it ────────────────────────────────────────────
 base=$(awk -F'|' '{ print $2 }' "$WORK/base" | sort -u | tr '\n' ' ')
 {
@@ -157,6 +182,9 @@ FreeBSD-X's own source: https://github.com/freebsd-x
 
 T
     awk -F'|' '{ printf "%s %s\n    %s at %s\n    %s\n", $1, $2, $3, $4, $5 }' "$WORK/ports"
+    if [ $own -eq 1 ]; then
+        printf '\nffmpeg in FreeBSD-X (/%s): LGPL 2.1 or later\n    freebsd-x/ffmpeg/%s, made by the mkffmpeg.sh there\n' "$FF" "$ff_file"
+    fi
     if [ -s "$WORK/base" ]; then
         printf '\nFrom FreeBSD itself (version %s): the source is src.txz of that release,\nhttps://download.FreeBSD.org/releases/, and https://git.FreeBSD.org/src.git\n\n' "${base% }"
         awk -F'|' '{ printf "%s: %s\n", $1, $5 }' "$WORK/base"
