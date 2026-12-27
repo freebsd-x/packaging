@@ -113,6 +113,30 @@ both 1.1.1 0.2; update install installed "Restart the computer"; expect "updater
 both 1.1.2 0.2; update install installed; expect "updater: with the same drivers" 1.1.2
 same "updater: no restart asked" "$(grep -c Restart "$w/status")" 0
 
+# The package that opens shared folders, which Files offers to install (freebsdx-update shares).
+shares() {    # state [words of the note]
+    FBX_UPDATE_PKG="$w/pkg" FBX_UPDATE_BECTL="$w/bectl" FBX_UPDATE_STATUS="$w/status" FBX_UPDATE_LOG="$w/log" \
+        FBX_SHARES_STATUS="$w/shares" FBX_SHARES_LOG="$w/shares.log" sh "$updater" shares || true
+    grep -qx "state=$1" "$w/shares" && grep -q "note=.*${2:-}" "$w/shares" ||
+        { echo "FAIL shares: not $1 ${2:-}" >&2; cat "$w/shares" "$w/shares.log" >&2; exit 1; }
+}
+part() { cat "$w/root/usr/local/share/fbx/part" 2>/dev/null || echo none; }
+stand_in() {  # version: a stand-in for freebsd-x-shares
+    mkdir -p "$w/s/usr/local/share/fbx"; echo "$1" > "$w/s/usr/local/share/fbx/part"
+    sed "s/^name: .*/name: \"freebsd-x-shares\"/; s/^version: .*/version: \"$1\"/; s|^origin: .*|origin: \"net/freebsd-x-shares\"|" "$w/manifest" > "$w/sm"
+    echo /usr/local/share/fbx/part > "$w/sp"; pkg create -M "$w/sm" -p "$w/sp" -r "$w/s" -o "$w/dist"
+    sh "$mkrepo" -k "$w/${key:-good}.key" -o "$w/repo" "$w/dist/freebsd-x-1.1.2.pkg" "$w/dist/freebsd-x-shares-$1.pkg" >/dev/null
+}
+before=$(cat "$w/status" "$w/log")
+shares failed "doesn't have freebsd-x-shares"; same "shares: not in the source" "$(part)" none
+key=other; stand_in 0.1; shares failed "right key"; same "shares: another key is refused" "$(part)" none; key=good
+stand_in 0.2; shares installed; same "shares: installed" "$(part)" 0.2; expect "shares: the desktop stays as it was" 1.1.2
+shares installed; same "shares: asked again, it's still there" "$(part)" 0.2
+same "shares: the desktop's own update isn't touched by it" "$(cat "$w/status" "$w/log")" "$before"
+"$w/pkg" delete -y freebsd-x-shares >/dev/null 2>&1
+cp -R "$w/repo" "$w/elsewhere2"; printf 'Other: { url: "file://%s/${ABI}/latest", enabled: yes }\n' "$w/elsewhere2" > "$w/repos/Other.conf"
+shares failed "Another package source"; same "shares: not if someone else has one too" "$(part)" none; rm "$w/repos/Other.conf"
+
 # mkupdates.sh: what the installer puts on a computer is what the updater wants.
 mkupdates=$(dirname "$mkrepo")/mkupdates.sh
 if sh "$mkupdates" -k "$w/good.key" -o "$w/up" > /dev/null 2>&1; then echo "FAIL: a private key was taken" >&2; exit 1; fi
