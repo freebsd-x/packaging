@@ -45,6 +45,7 @@ bin/welcome
 bin/xarchive
 bin/xblued
 bin/xcrash-collect
+bin/xdata
 bin/xfetch
 bin/xlog
 bin/xlogd
@@ -64,8 +65,11 @@ etc/rc.d/freebsdx_wifi
 etc/rc.d/xblued
 etc/rc.d/xsessiond
 etc/syslog.d/freebsdx.conf
+include/freebsdx/shared/app_data.h
+include/freebsdx/shared/aside.h
 include/freebsdx/shared/icons.h
 include/freebsdx/shared/logger.h
+include/freebsdx/shared/personal_data.h
 include/freebsdx/shared/protocol.h
 include/freebsdx/shared/protocol/app_settings.h
 include/freebsdx/shared/protocol/apps.h
@@ -82,6 +86,10 @@ include/freebsdx/shared/protocol/power.h
 include/freebsdx/shared/protocol/security.h
 include/freebsdx/shared/protocol/sticks.h
 include/freebsdx/shared/protocol/system.h
+include/freebsdx/x2d/drawing.h
+include/freebsdx/x2d/gpu.h
+include/freebsdx/x2d/painter.h
+include/freebsdx/x2d/renderer.h
 include/freebsdx/xkit/a11y_phrasing.h
 include/freebsdx/xkit/animation.h
 include/freebsdx/xkit/app_settings.h
@@ -150,12 +158,13 @@ include/freebsdx/xrender/texture.h
 include/freebsdx/xrender/typography_backend.h
 include/freebsdx/xrender/vulkan_context.h
 include/freebsdx/xserver/ipc_socket.h
+include/freebsdx/xserver/shared_text.h
 include/freebsdx/xserver/unique_fd.h
 include/freebsdx/xserver/xbus_message_pool.h
-lib/libfreebsdx-ui.so
-lib/libfreebsdx-ui.so.1.0.0
-lib/libfreebsdx-ui.so.2
-libdata/pkgconfig/freebsdx-ui.pc
+lib/libfbx-ui.so
+lib/libfbx-ui.so.1.0.0
+lib/libfbx-ui.so.2
+libdata/pkgconfig/fbx-ui.pc
 libexec/freebsdx-session
 libexec/freebsdx-update
 libexec/xinstalld
@@ -236,6 +245,7 @@ share/freebsdx/faces/tree.png
 share/freebsdx/fonts/NanumGothic.ttf
 share/freebsdx/fonts/NanumGothicBold.ttf
 share/freebsdx/fonts/OFL.txt
+share/freebsdx/freebsd-releases
 share/freebsdx/freebsdx.p/blit.frag.spv
 share/freebsdx/freebsdx.p/blit.vert.spv
 share/freebsdx/freebsdx.p/blit_plain.frag.spv
