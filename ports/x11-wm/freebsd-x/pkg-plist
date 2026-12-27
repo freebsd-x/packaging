@@ -10,7 +10,6 @@ bin/colorpicker
 bin/contacts
 bin/demoapp
 bin/diskmanager
-bin/fbx-open
 bin/files
 bin/fontmanager
 bin/freebsdx
@@ -51,6 +50,7 @@ bin/xlog
 bin/xlogd
 bin/xlogin
 bin/xmtp
+bin/xopen
 bin/xpkg
 bin/xrecord
 bin/xscreenshot
