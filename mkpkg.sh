@@ -161,6 +161,8 @@ while read -r f; do
     LD_LIBRARY_PATH="$P/lib" ldd -f '%o %p\n' "$f" 2>/dev/null |
         awk 'NR==FNR { want[$1]; next } ($1 in want) && $2 ~ /^\// { print $2 }' \
             "$WORK/needed" - >> "$WORK/libs" || true
+    # A library with no name of its own (pdfium's) is asked for by its whole path.
+    grep '^/' "$WORK/needed" >> "$WORK/libs" || true
 done < "$WORK/elfs"
 sort -u "$WORK/libs" | grep -v "^$STAGE" | grep -v '^/lib/\|^/usr/lib/' |
 while read -r lib; do
