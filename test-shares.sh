@@ -32,7 +32,8 @@ shares=$(one freebsd-x-shares); desktop=$(one freebsd-x)
 [ -n "$shares" ] || die "no freebsd-x-shares package in $PKGS"
 [ -n "$desktop" ] || die "no freebsd-x package in $PKGS"
 [ -x "$OUT/xserver_share_ops_test" ] || die "no xserver_share_ops_test in $OUT"
-SRC=$(sed -n 's/^ *"source": "\(.*\)",*$/\1/p' "$OUT/meson-info/meson-info.json" | head -1)
+SRC=$(sed -n 's/.*"source": *"\([^"]*\)".*/\1/p' "$OUT/meson-info/meson-info.json" | head -1)   # (on one line or many)
+[ -n "$SRC" ] || die "$OUT doesn't say where its source is"
 driver="$SRC/core/xserver/tests/smb/real_share.py"
 [ -f "$driver" ] || die "no $driver"
 
