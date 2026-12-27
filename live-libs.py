@@ -53,8 +53,9 @@ while todo:
     todo = set()
     for path, names in found:
         for name in names:
-            for d in DIRS:
-                lib = os.path.join(root, d, name)
+            # (one asked for by its whole path, as pdfium's is, is there or nowhere)
+            for d in [os.path.dirname(name)[1:]] if name.startswith("/") else DIRS:
+                lib = os.path.join(root, d, os.path.basename(name))
                 if os.path.exists(lib) and in_list(lib) and in_list(os.path.realpath(lib)):
                     todo.add(os.path.realpath(lib))
                     break
