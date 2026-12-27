@@ -140,6 +140,7 @@ include/freebsdx/xkit/toast.h
 include/freebsdx/xkit/touch_router.h
 include/freebsdx/xkit/translator.h
 include/freebsdx/xkit/tray_icon.h
+include/freebsdx/xkit/ui.h
 include/freebsdx/xkit/video_decoder.h
 include/freebsdx/xkit/video_surface.h
 include/freebsdx/xkit/web_data.h
