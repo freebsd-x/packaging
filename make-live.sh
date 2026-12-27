@@ -274,6 +274,8 @@ done
 if [ "$TEST" -eq 1 ]; then
     # A login prompt there would cut off whoever is writing (revoke).
     sed -i '' '/^ttyu0/s/onifconsole/off/' "$ROOT/etc/ttys"
+    cc -O2 -static -o "$ROOT/usr/local/libexec/fbx-look" "$HERE/test-look.c" || die "test-look.c could not be built"
+    add file usr/local/libexec/fbx-look root wheel 755
     file etc/rc.local 755 <<'EOF'
 #!/bin/sh
 # For test-live.sh only: tells the host, on the serial port, how it goes.
@@ -325,7 +327,7 @@ if test_disk; then
         [ -z "$LOCK" ] || geli detach nda0p4.eli
         # The same for the recovery partition it made.
         if mount /dev/gpt/fbx-recovery /tmp/t; then
-            cp /etc/rc.local.recovery /tmp/t/etc/rc.local && chmod 755 /tmp/t/etc/rc.local
+            cp /etc/rc.local.recovery /tmp/t/etc/rc.local && cp /etc/rc.local.installed /tmp/t/etc/ && chmod 755 /tmp/t/etc/rc.local || say "FAIL no script for Recovery"
             printf 'boot_multicons="YES"\nconsole="efi,comconsole"\nautoboot_delay="1"\n' >> /tmp/t/boot/loader.conf
             sed -i '' '/^ttyu0/s/onifconsole/off/' /tmp/t/etc/ttys
             say "recovery $(df -h /tmp/t | tail -1)"
@@ -372,10 +374,54 @@ sleep 15; say "wait: recovery"; sleep 8
 $X look; echo "-- rc $?"; cat /var/run/freebsdx-recovery.list
 if geli dump /dev/gpt/fbx-system > /dev/null 2>&1; then
     grep -q "^locked" /var/run/freebsdx-recovery.list && say "encrypted, it says" || say "FAIL it does not say that the disk is encrypted"
-    if [ -e /var/db/fbx-tried ]; then say end; sleep 5; poweroff; exit; fi      # (the start with no password)
+    if [ -e /var/db/fbx-erased ]; then say end; sleep 5; poweroff; exit; fi     # (the start with no password)
     printf 'not this one' | $X disk && say "FAIL it takes a wrong password for the disk"
     printf 'shorter horse' | $X disk && say "disk open ok" || say "FAIL opening the disk"
     $X look; cat /var/run/freebsdx-recovery.list
+fi
+if [ -e /var/db/fbx-tried ]; then
+    # The second time: everything removed. A text known to be on the disk can be found by looking
+    # through all of it, before; and not after. (The disk as it is when it's open, if it's encrypted.)
+    raw=/dev/gpt/fbx-system        # (opened, an encrypted one has this name and .eli)
+    if geli dump $raw > /dev/null 2>&1; then raw=$raw.eli; fi
+    [ -e $raw ] || say "FAIL the disk is closed: nothing to look through"
+    # (The words are put together here: this script itself has neither.)
+    found() { zpool export zroot 2>/dev/null; timeout 600 /usr/local/libexec/fbx-look $raw "FBX""KNOWNTEXT" "FBX""SCRIPTTEXT" > /var/tmp/hits || say "FAIL looking through the disk"; n=$(wc -l < /var/tmp/hits); echo $n; }
+    # Where what was left is, what it is, and whether ZFS has that place in use (4 MB of labels come first).
+    where() {
+        head -20 /var/tmp/hits
+        timeout 240 zdb -e -p /dev/gpt -mmmm zroot > /var/tmp/maps 2>&1; echo "maps: $(wc -l < /var/tmp/maps) lines"; head -12 /var/tmp/maps
+        grep -m 3 -i range /var/tmp/maps; grep -v "^  " /var/log/freebsdx-recovery.log | tail -90
+        for h in $(cut -d: -f1 /var/tmp/hits | awk '{ b = int($1 / 4096) } b != last { print b; last = b }' | head -5); do
+            a=$(printf %012x $((h * 4096 - 4194304)))
+            echo "==== at $a, in the piece of 512 MB number $(((h * 4096 - 4194304) / 536870912))"
+            dd if=$raw bs=4096 skip="$h" count=1 2>/dev/null | strings -n 6 | grep -a -A 1 "FBX" | head -4
+            for by in -1 1 2 3; do echo "$by: $(dd if=$raw bs=4096 skip=$((h + by)) count=1 2>/dev/null | hexdump -n 16 -C | head -1)"; done
+            awk -v a="x$a" '/ (ALLOC|FREE): txg/ { t = $0 } $3 ~ /^[AF]$/ && $4 == "range:" || $2 ~ /^[AF]$/ && $3 == "range:" {
+                for (i = 1; $i != "range:"; ++i); split($(i + 1), r, "-"); if (a >= "x" r[1] && a <= "x" r[2]) print t " | " $0 }' /var/tmp/maps | tail -12
+        done
+        zpool import -f -N -R /tmp/r zroot && zpool status -i zroot && zpool history -i zroot | tail -60
+        for n in 1 2 3 4 5 6 7 8; do zpool sync zroot; done
+        zpool initialize -u zroot; zpool initialize zroot && timeout 400 zpool wait -t initialize zroot
+        say "overwritten once more: $(found) left"
+        head -20 /var/tmp/hits
+    }
+    n=$(found); [ "${n:-0}" -gt 0 ] && { say "known text is on the disk ok ($n)"; grep SCRIPT /var/tmp/hits; } || say "FAIL the known text cannot be found even before"
+    printf 'sam\ntrythis' | $X unlock && say "unlock ok" || say "FAIL unlock"
+    cat /var/run/freebsdx-recovery.list
+    ( while sleep 10; do tail -1 /var/log/freebsdx-recovery.log; grep -E "^(percent|say)=" /var/run/freebsdx-recovery | tr '\n' ' '; echo; done ) & w=$!
+    echo what=erase | run erase; kill $w
+    grep -q "^error=left" /var/run/freebsdx-recovery && { say "FAIL something was left"; cat /var/log/freebsdx-recovery.log; }
+    [ -e $raw ] || say "FAIL the disk is closed: nothing to look through"
+    n=$(found); [ "$n" = 0 ] && say "known text is gone ok" || { say "FAIL the known text is still on the disk ($n)"; where; }
+    if mkdir -p /tmp/r && zpool import -f -N -R /tmp/r zroot && e=$(zfs list -H -o name -r zroot/ROOT | grep '/reset\.') && mount -t zfs "$e" /tmp/r; then
+        zfs list -t all
+        [ -e /tmp/r/usr/local/etc/freebsdx/new-computer ] && ! awk -F: '$3 >= 1000 && $3 < 60000 { f = 1 } END { exit !f }' /tmp/r/etc/passwd && say "nobody there ok" || say "FAIL not a new computer"
+        cp /etc/rc.local.installed /tmp/r/etc/rc.local && chmod 755 /tmp/r/etc/rc.local && sed -i '' '/^ttyu0/s/onifconsole/off/' /tmp/r/etc/ttys || say "FAIL no script for the new system"
+        umount /tmp/r
+    else say "FAIL no new system"; fi
+    zpool export zroot || say "FAIL the new system's disk is still in use"
+    touch /var/db/fbx-erased; say end; sleep 5; poweroff; exit
 fi
 touch /var/db/fbx-tried
 grep -q "^admin.sam.Sam Lee" /var/run/freebsdx-recovery.list && say "look ok" || say "FAIL look"
@@ -413,7 +459,8 @@ echo what=reset | run reset
 if mkdir -p /tmp/r && zpool import -f -N -R /tmp/r zroot && e=$(zfs list -H -o name -r zroot/ROOT | grep '/reset\.') && mount -t zfs "$e" /tmp/r; then
     [ "$(zpool get -H -o value bootfs zroot)" = "$e" ] && say "starts it ok" || say "FAIL the computer does not start the reset system"
     [ ! -e /tmp/r/var/db/fbx-added ] && [ ! -e /tmp/r/etc/rc.local ] && say "nothing added since ok" || say "FAIL the reset system has what was added later"
-    cp /etc/rc.local.installed /tmp/r/etc/rc.local && chmod 755 /tmp/r/etc/rc.local && sed -i '' '/^ttyu0/s/onifconsole/off/' /tmp/r/etc/ttys
+    # (Its own mark, to tell the copies of this script apart.)
+    sed 's/FBX''SCRIPTTEXT\./FBX''SCRIPTTEXT, of the reset system./' /etc/rc.local.installed > /tmp/r/etc/rc.local && chmod 755 /tmp/r/etc/rc.local && sed -i '' '/^ttyu0/s/onifconsole/off/' /tmp/r/etc/ttys || say "FAIL no script for the reset system"
     umount /tmp/r
 else say "FAIL no reset system"; fi
 zpool export zroot || say "FAIL the reset system's disk is still in use"
@@ -433,6 +480,20 @@ EOF
 say() { echo; echo "LIVE: $*"; }
 wait_for() { i=0; while ! pgrep -u "$1" -x "$2" > /dev/null && [ $i -lt 90 ]; do sleep 1; i=$((i + 1)); done; pgrep -u "$1" -x "$2" > /dev/null; }
 say up
+if [ -e /usr/local/etc/freebsdx/new-computer ]; then
+    # Everything was removed: in the sign-in screen's place, a page that asks who will use it.
+    wait_for xgreeter installer && say "asks who will use it ok (${i}s)" || say "FAIL nobody is asked who will use it"
+    sleep 12; say "wait: first page"; sleep 6
+    pgrep -x xlogin > /dev/null && say "FAIL a sign-in screen, with nobody to sign in"
+    [ "$(hostname)" = freebsd-x ] || say "FAIL the name is still $(hostname)"
+    [ -z "$(ls /home)" ] && [ ! -e /etc/wpa_supplicant.conf ] && say "nothing of anybody's ok" || say "FAIL left: $(ls /home /etc/wpa_supplicant.conf)"
+    # The person, as the page asks for them: xsessiond's own steps (its pages have their test, e2e new-computer).
+    wait_for sam xshell && say "a new person signed in ok (${i}s)" || say "FAIL no new person signed in"
+    id sam | grep wheel | grep -q video || say "FAIL the new person's groups: $(id sam)"
+    [ ! -e /usr/local/etc/freebsdx/new-computer ] || say "FAIL the mark is still there"
+    zfs list -t all; echo "==== freebsdx.log"; tail -40 /var/log/freebsdx.log
+    say end; sleep 5; poweroff; exit
+fi
 say "clock $(date +%s)"
 [ -e /etc/wall_cmos_clock ] || say "FAIL the clock is not taken as local time, after Windows"
 # (The first start: afterwards the boot menu is told that two failed. The second: after Recovery.)
@@ -455,6 +516,11 @@ if bectl list -H | awk '$1 ~ /^reset\./ && $2 ~ /N/ { ok = 1 } END { exit !ok }'
     [ ! -e /var/db/fbx-added ] || say "FAIL it has what was added later"
     [ "$(cat /home/sam/편지.txt)" = dear ] && [ "$(stat -f %Su /home/ann/hers)" = ann ] && id ann > /dev/null && say "people and files stayed ok" || say "FAIL somebody or their files are gone"
     pkg check -d -a -q && pkg check -s -q freebsd-x && say "its packages ok" || say "FAIL the reset system's packages"
+    # (And this script's own: FBXSCRIPTTEXT.)
+    # A text to look for on the raw disk once everything has been removed; and to Recovery again.
+    jot -r -c 200000 A Z | rs -g0 0 40 | sed 's/^/FBXKNOWNTEXT /' > /home/sam/known && chown sam /home/sam/known && sync || say "FAIL no known text"
+    # (As Settings' Open Recovery asks for it: xsessiond's restartToRecovery().)
+    zfsbootcfg -n freebsd:nvstore -k freebsdx_starts -v recovery || say "FAIL asking for Recovery"
     bectl list; echo "==== freebsdx.log"; tail -40 /var/log/freebsdx.log
     say end; sleep 5; poweroff; exit
 fi

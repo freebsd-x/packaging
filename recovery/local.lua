@@ -3,7 +3,8 @@
 -- "Recovery" in the boot menu, when the disk has a recovery partition; and Recovery by
 -- itself when the system didn't come up twice in a row. How often it was started is kept in
 -- the pool (the loader's nvstore) as freebsdx_starts; the running system puts it back to 0
--- once the sign-in screen or a desktop is up (rc.d/freebsdx_started).
+-- once the sign-in screen or a desktop is up (rc.d/freebsdx_started). Settings' Open Recovery
+-- puts "recovery" there instead.
 --
 -- Whatever goes wrong here, the usual menu comes: nothing may keep a computer from starting.
 
@@ -70,6 +71,11 @@ local function setup()
 		alias = {"v", "V"},
 	}
 	if not core.isZFSBoot() then
+		return
+	end
+	-- Asked for in Settings ("recovery" in place of a number): once, and with no wait.
+	if loader.getenv(COUNT) == "recovery" and find() then
+		start()
 		return
 	end
 	local starts = tonumber(loader.getenv(COUNT) or "0") or 0
