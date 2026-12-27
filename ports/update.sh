@@ -79,6 +79,13 @@ assert k == 1
 open(path, "w").write(s)
 EOF
 echo "=> x11-wm/freebsd-x $base.$newest ($n repos)"
+# Its own ffmpeg: the same script as mkpkg.sh's, and the version that one has.
+ff=$(sed -n 's/^VERSION=\([0-9.]*\)$/\1/p' "$HERE/../mkffmpeg.sh")
+[ -n "$ff" ] || die "no version in mkffmpeg.sh"
+mkdir -p "$DESKTOP/files"
+cp "$HERE/../mkffmpeg.sh" "$DESKTOP/files/mkffmpeg.sh"
+sed -i '' "s/^FFMPEG_VERSION=.*/FFMPEG_VERSION=	$ff/" "$DESKTOP/Makefile"
+echo "=> its ffmpeg $ff"
 
 # ── net/freebsd-x-shares ──────────────────────────────────────────────────────
 sd=0

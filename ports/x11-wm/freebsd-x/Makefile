@@ -3,12 +3,17 @@ PORTNAME=	freebsd-x
 # the date of the newest commit pinned, so each snapshot is an upgrade.
 DISTVERSION=	1.0.0.202612271150
 CATEGORIES=	x11-wm wayland
+# FreeBSD-X's own ffmpeg, without its GPL parts: files/mkffmpeg.sh makes it and
+# checks it. The script and its version are packaging/mkffmpeg.sh's (update.sh).
+MASTER_SITES=	https://ffmpeg.org/releases/:ffmpeg
+DISTFILES=	ffmpeg-${FFMPEG_VERSION}.tar.xz:ffmpeg
+EXTRACT_ONLY=	${_DISTFILES:Nffmpeg-*}
 
 MAINTAINER=	freebsd-x@users.noreply.github.com
 COMMENT=	Desktop for FreeBSD: compositor, shell, toolkit and apps
 WWW=		https://github.com/freebsd-x
 
-LICENSE=	MIT OFL11
+LICENSE=	MIT OFL11 LGPL21+
 LICENSE_COMB=	multi
 LICENSE_FILE_MIT=	${WRKSRC}/build/LICENSE
 
@@ -19,6 +24,9 @@ ONLY_FOR_ARCHS_REASON=	the compositor and xdrm are only developed and tested on 
 CONFLICTS_INSTALL=	xinit
 
 BUILD_DEPENDS=	glslc:graphics/shaderc \
+		gmake:devel/gmake \
+		nasm:devel/nasm \
+		v4l_compat>0:multimedia/v4l_compat \
 		vulkan-headers>0:graphics/vulkan-headers \
 		wayland-protocols>=1.15:graphics/wayland-protocols \
 		wayland-scanner:graphics/wayland
@@ -26,19 +34,21 @@ RUN_DEPENDS=	mesa-dri>0:graphics/mesa-dri \
 		noto-basic>0:x11-fonts/noto-basic \
 		noto-emoji>0:x11-fonts/noto-emoji \
 		noto-sans-kr>0:x11-fonts/noto-sans-kr
-LIB_DEPENDS=	libavcodec.so:multimedia/ffmpeg \
-		libcups.so:print/cups \
+LIB_DEPENDS=	libcups.so:print/cups \
 		libcurl.so:ftp/curl \
+		libdav1d.so:multimedia/dav1d \
 		libdrm.so:graphics/libdrm \
 		libfontconfig.so:x11-fonts/fontconfig \
 		libfreetype.so:print/freetype2 \
 		libharfbuzz.so:print/harfbuzz \
 		libinput.so:x11/libinput \
+		libopenh264.so:multimedia/openh264 \
 		libpdfium.so:graphics/pdfium \
 		libpng16.so:graphics/png \
 		libudev.so:devel/libudev-devd \
 		libvulkan.so:graphics/vulkan-loader \
 		libwayland-server.so:graphics/wayland \
+		libwebp.so:graphics/webp \
 		libwhisper.so:audio/whisper.cpp \
 		libxkbcommon.so:x11/libxkbcommon
 
@@ -48,7 +58,10 @@ USE_LDCONFIG=	yes
 
 # No unit tests in the package, and no automagic dependency on gtest; voice
 # input (whisper.cpp) always, so every package's Assistant can listen.
-MESON_ARGS=	-Dtests=disabled -Dvoice=enabled
+MESON_ARGS=	-Dtests=disabled -Dvoice=enabled \
+		-Dffmpeg=${WRKDIR}/ffmpeg-own
+
+FFMPEG_VERSION=	9.0.2
 
 # The platform is one meson build over many repos, laid out as the manifest
 # (github.com/freebsd-x/manifest) lays them out; the root meson.build and
@@ -107,6 +120,13 @@ GH_TUPLE=	freebsd-x:protocol:7dcf88f63800:protocol/include \
 post-extract:
 	${LN} -sf build/meson.build ${WRKSRC}/meson.build
 	${LN} -sf build/meson.options ${WRKSRC}/meson.options
+
+# (With its archive already there, nothing is fetched.)
+pre-configure:
+	@${MKDIR} ${WRKDIR}/ffmpeg ${WRKDIR}/ffmpeg-own
+	${LN} -sf ${_DISTDIR}/ffmpeg-${FFMPEG_VERSION}.tar.xz ${WRKDIR}/ffmpeg/
+	${SETENV} ${MAKE_ENV} ${SH} ${FILESDIR}/mkffmpeg.sh -w ${WRKDIR}/ffmpeg \
+		-o ${WRKDIR}/ffmpeg-own -j ${MAKE_JOBS_NUMBER}
 
 post-install:
 	# The boot services; freebsdx's own rc.d still starts the old xserver.
