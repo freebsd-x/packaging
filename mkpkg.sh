@@ -121,6 +121,9 @@ for f in LICENSE third-party.txt; do
     [ -s "$P/share/freebsdx/licenses/$f" ] || die "the licence texts are missing ($f): no package without them"
 done
 
+# The FreeBSD releases a computer may be moved to by the updates.
+install -m 644 "$SRC/packaging/freebsd-releases" "$P/share/freebsdx/freebsd-releases"
+
 # The boot services. freebsdx's own rc.d (boot straight into the desktop) is
 # left out: it still starts the old xserver binary.
 install -d -m 755 "$P/etc/rc.d"

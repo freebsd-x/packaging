@@ -134,7 +134,7 @@ freebsd() {   # version key [line for the manifest]
     sed "s|REPO_URL|file://$w/brepo|; s|^FreeBSD-X:|FreeBSD-base:|; s|\"/usr/local/etc/ssl/freebsd-x-repo.pub\"|\"$w/other.pub\"|" "$w/brepo/FreeBSD-X.conf" > "$w/base/b.conf"
 }
 openssl rsa -in "$w/other.key" -pubout -out "$w/other.pub" 2>/dev/null
-export FBX_UPDATE_BASE="$w/base"
+export FBX_UPDATE_BASE="$w/base" FBX_UPDATE_RELEASES="$w/releases" FBX_UPDATE_RUNNING=15.2-RELEASE-p1
 of() { cat "$w/root/usr/local/share/fbx/freebsd" 2>/dev/null || echo none; }
 freebsd 15.2 other; update check current; echo "ok   FreeBSD: not where it isn't packages"
 p add "$w/bdist/FreeBSD-runtime-15.2.pkg"; update check current; echo "ok   FreeBSD: nothing newer"
@@ -172,6 +172,31 @@ echo signed > "$e/EFI/BOOT/BOOTX64.EFI"; loader 15.2p8 third; update install ins
 cp "$l" "$e/EFI/BOOT/BOOTX64.EFI"; chmod 555 "$e/EFI/freebsd"; loader 15.2p9 fourth; : > "$w/pending"; update install installed
 same "loader: can't be written, and the update is there" "$(one) $(two) $(of)" "third third 15.2p9"; chmod 755 "$e/EFI/freebsd"; none_left "$w/pending" "loader: can't be written"
 loader 15.2p10 fifth; update install installed; same "loader: made good the next time" "$(one) $(two)" "fifth fifth"; none_left "" "loader: made good"
+
+# The next release of FreeBSD: only one that FreeBSD-X lists, and that's there.
+nextrel() {    # release: a repository of that release's own
+    n=$w/n$1; mkdir -p "$w/base/$1" "$n"
+    echo "$1" > "$w/b/usr/local/share/fbx/freebsd"
+    sed "s/^version: .*/version: \"$1\"/" "$w/bm" > "$w/nm"; pkg create -M "$w/nm" -p "$w/bp" -r "$w/b" -o "$n"
+    sh "$mkrepo" -k "$w/other.key" -o "$n/repo" "$n/FreeBSD-runtime-$1.pkg" > /dev/null
+    sed "s|REPO_URL|file://$n/repo|; s|^FreeBSD-X:|FreeBSD-base:|; s|\"/usr/local/etc/ssl/freebsd-x-repo.pub\"|\"$w/other.pub\"|" "$n/repo/FreeBSD-X.conf" > "$w/base/$1/b.conf"
+}
+was=$(of)
+printf '# tried\n15.1\n15.2\n16.0\n' > "$w/releases"; nextrel 15.3; nextrel 16.0
+update check current; same "release: none that isn't listed, no older one, no other major one" "$(of)" "$was"
+printf '15.2\n15.3\n15.4\n' > "$w/releases"; mkdir "$w/base/15.4"
+echo 'FreeBSD-base: { url: "file:///nonexistent", enabled: yes, signature_type: "pubkey", pubkey: "/nonexistent" }' > "$w/base/15.4/b.conf"
+update check current; same "release: one that isn't there yet" "$(of)" "$was"
+loader 15.2p11 sixth; update check available "Security updates"; same "release: this one's updates meanwhile" "$(of)" "$was"
+printf '15.3\n' > "$w/releases"; before=$(bes)
+update check available "A new release"; same "release: check installs nothing" "$(of)" "$was"
+update install installed "A new release of FreeBSD is installed. Restart"; same "release: installed" "$(of)" 15.3
+[ "$(bes)" != "$before" ] && echo "ok   release: with a restore point" || { echo "FAIL release: no restore point" >&2; exit 1; }
+cp "$w/bdist/FreeBSD-runtime-15.2p11.pkg" "$w/dist/" && cp "$w/n15.3/FreeBSD-runtime-15.3.pkg" "$w/bdist/"      # (as fetched, for the recovery partition below)
+FBX_UPDATE_RUNNING=15.3-RELEASE; update check current; echo "ok   release: and then it's there"
+eval "$(sed -n '/^foreign()/p' "$updater")"
+same "release: it may drop a part of FreeBSD's" "$(printf 'x to be REMOVED:\n\tFreeBSD-old: 1\n\nNew packages\n\tnew: 1\n' | foreign)" ""
+same "release: never somebody's package" "$(printf 'x to be REMOVED:\n\tFreeBSD-old: 1\n\tfirefox: 2\n\nNumber: 3\n' | foreign)" "firefox:"
 
 # The recovery partition: the same versions as here, once this system started with them.
 rec="$w/rec"; mkdir -p "$rec/etc" "$w/rdb"

@@ -1,0 +1,4 @@
+# The FreeBSD releases this FreeBSD-X was tried on. A computer whose FreeBSD is packages is
+# moved to the newest one here (of its own major version) by the updates in Settings; never to
+# one that isn't here. Add one only after packaging/test-installer.sh passed on it.
+15.2
