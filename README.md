@@ -9,6 +9,7 @@ release bundles and boot images. Developer and test tools live in
 | `mkpkg.sh`    | you    | Builds `dist/freebsd-x-<version>.pkg` from a meson build folder (`-g`: also `freebsd-x-dbg`) |
 | `mkkmod.sh`   | you    | Builds `dist/freebsd-x-kmod-<version>.pkg`: the xdrm kernel modules |
 | `mkshares.sh` | you    | Builds `dist/freebsd-x-shares-<version>.pkg`: `xsmb`, with which Files opens other computers' shared folders (linked with Samba, so GPLv3, and a package of its own) |
+| `test-shares.sh` | root   | Installs that package in a clean system of its own (a jail, taken away at the end), opens a real Samba share with it, and removes it |
 | `install.sh`  | root   | Installs or upgrades the packages, sets up the services; `-u` removes them |
 | `mkrepo.sh`   | you    | Builds a signed pkg repository from `dist/`, so machines install and upgrade with `pkg` |
 | `release.sh`  | you    | Packs every app as an `.xpkg` bundle, signs them, writes `catalog.json` |
