@@ -172,3 +172,39 @@ echo signed > "$e/EFI/BOOT/BOOTX64.EFI"; loader 15.2p8 third; update install ins
 cp "$l" "$e/EFI/BOOT/BOOTX64.EFI"; chmod 555 "$e/EFI/freebsd"; loader 15.2p9 fourth; : > "$w/pending"; update install installed
 same "loader: can't be written, and the update is there" "$(one) $(two) $(of)" "third third 15.2p9"; chmod 755 "$e/EFI/freebsd"; none_left "$w/pending" "loader: can't be written"
 loader 15.2p10 fifth; update install installed; same "loader: made good the next time" "$(one) $(two)" "fifth fifth"; none_left "" "loader: made good"
+
+# The recovery partition: the same versions as here, once this system started with them.
+rec="$w/rec"; mkdir -p "$rec/etc" "$w/rdb"
+cat > "$w/rpkg" <<P
+#!/bin/sh
+exec pkg -r $rec -o PKG_DBDIR=$w/rdb -o INSTALL_AS_USER=yes -o RUN_SCRIPTS=no "\$@"
+P
+chmod +x "$w/rpkg"
+"$w/rpkg" add -M "$w/dist/freebsd-x-1.0.1.pkg" > /dev/null; "$w/rpkg" add -M "$w/bdist/FreeBSD-runtime-15.2.pkg" > /dev/null
+refresh() {    # when this system started [a pkg for the partition]
+    : > "$w/rlog"
+    FBX_UPDATE_PKG="$w/pkg" FBX_UPDATE_RPKG="${2:-$w/rpkg}" FBX_UPDATE_RECOVERY="$rec" FBX_UPDATE_RDONE="$w/rdone" FBX_UPDATE_RLOG="$w/rlog" FBX_UPDATE_BOOTED="$1" TMPDIR="$w" \
+        sh "$updater" recovery < /dev/null || true
+}
+rhas() { echo "$(cat "$rec/usr/local/share/fbx/version") $(cat "$rec/usr/local/share/fbx/freebsd") $(ls "$rec/etc")"; }
+want() { [ "$2" = "$3" ] && echo "ok   $1" || { echo "FAIL $1: $2, not $3" >&2; cat "$w/rlog" >&2; exit 1; }; }
+now=$(($(date +%s) + 60)); here=$(cat "$w/root/usr/local/share/fbx/version") fb=$(of)
+refresh "$now"; want "recovery: one that never was whole is left alone" "$(rhas)" "1.0.1 15.2 "
+: > "$rec/etc/freebsdx-recovery"
+refresh 1000; want "recovery: not before a start with the new version" "$(rhas)" "1.0.1 15.2 freebsdx-recovery"
+refresh "$now"; want "recovery: waits where the fetched packages are gone" "$(rhas)" "1.0.1 15.2 freebsdx-recovery"
+# (From a folder pkg keeps no copy. Fetched, there's one, by a name with a sum, and a link to it.)
+for f in "$w/dist/freebsd-x-$here" "$w/bdist/FreeBSD-runtime-$fb"; do
+    n=${f##*/}; cp "$f.pkg" "$w/cache/$n~0123456789.pkg"; ln -s "$n~0123456789.pkg" "$w/cache/$n.pkg"
+done
+cat > "$w/badpkg" <<P
+#!/bin/sh
+case "\$*" in *"install -y"*) exit 1 ;; esac
+exec $w/rpkg "\$@"
+P
+chmod +x "$w/badpkg"
+refresh "$now" "$w/badpkg"; want "recovery: stopped halfway, it isn't offered" "$(rhas)" "1.0.1 15.2 "
+refresh "$now"; want "recovery: and made good the next time" "$(rhas)" "$here $fb freebsdx-recovery"
+[ ! -e "$w/rdone.half" ] && [ -s "$w/rdone" ] || { echo "FAIL recovery: not noted" >&2; exit 1; }
+refresh "$now"; want "recovery: nothing to do" "$(wc -c < "$w/rlog" | tr -d ' ')" 0
+[ -z "$(find "$w" -maxdepth 1 -name 'freebsdx-recovery.*')" ] && echo "ok   recovery: nothing left behind" || { echo "FAIL recovery: something is left" >&2; exit 1; }
