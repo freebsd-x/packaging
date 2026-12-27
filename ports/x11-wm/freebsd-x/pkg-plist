@@ -107,6 +107,7 @@ include/freebsdx/xkit/fetch.h
 include/freebsdx/xkit/file_dialog.h
 include/freebsdx/xkit/file_names.h
 include/freebsdx/xkit/files_client.h
+include/freebsdx/xkit/focus_place.h
 include/freebsdx/xkit/folder_walk.h
 include/freebsdx/xkit/gpu_surface.h
 include/freebsdx/xkit/keychain.h
