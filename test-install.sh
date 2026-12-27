@@ -61,7 +61,7 @@ rm "$w/stuck"
 echo "$sam" > "$w/ps"
 go -n -r; check "-n: nothing changes" ""
 echo "99999993 sam /usr/local/bin/freebsdx" > "$w/ps"
-go -r; check "fbx-startx's desktop: left alone" ""; says "and says what to do" "fbx-stopx"
+go -r; check "startx's desktop: left alone" ""; says "and says what to do" "stopx"
 echo "99999994 sam /x/out/freebsdx --headless" > "$w/ps"
 go; check "a test run doesn't count" "$all"
 

@@ -268,7 +268,7 @@ FreeBSD-X is installed. To use it as the desktop:
   sysrc xsessiond_enable=YES
   sysrc xsessiond_compositor=$PREFIX/bin/freebsdx
   service xsessiond restart
-  fbx-startx            (as your user, on a console)
+  startx            (as your user, on a console)
 
 packaging/install.sh does all of this for you.
 EOM

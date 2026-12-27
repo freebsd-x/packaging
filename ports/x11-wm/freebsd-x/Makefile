@@ -15,6 +15,9 @@ LICENSE_FILE_MIT=	${WRKSRC}/build/LICENSE
 ONLY_FOR_ARCHS=	amd64
 ONLY_FOR_ARCHS_REASON=	the compositor and xdrm are only developed and tested on amd64
 
+# (Both install bin/startx.)
+CONFLICTS_INSTALL=	xinit
+
 BUILD_DEPENDS=	glslc:graphics/shaderc \
 		vulkan-headers>0:graphics/vulkan-headers \
 		wayland-protocols>=1.15:graphics/wayland-protocols \

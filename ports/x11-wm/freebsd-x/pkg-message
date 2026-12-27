@@ -6,7 +6,7 @@ To use FreeBSD-X as the desktop:
   sysrc xsessiond_enable=YES
   sysrc xsessiond_compositor=%%PREFIX%%/bin/freebsdx
   service xsessiond start
-  fbx-startx            (as your user, on a console)
+  startx            (as your user, on a console)
 
 The desktop's events and xsessiond go to /var/log/freebsdx.log (root and
 wheel can read it; xlog --system shows it):

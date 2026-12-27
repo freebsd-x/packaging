@@ -61,7 +61,7 @@ For the other way, from this machine's `packaging/dist/`:
    - **NVIDIA:** not expected to work yet. Try `nvidia-drm` if you like, and
      send the report.
 3. `sudo sh install.sh freebsd-x-<version>.pkg` (pkg fetches what it needs).
-4. Log out of any X session; on a text console, as your user: `fbx-startx`.
+4. Log out of any X session; on a text console, as your user: `startx`.
 
 ## What to try
 
@@ -86,7 +86,7 @@ fails.
 
 ## Bring back
 
-Run `fbx-hwreport` as your user after a session, on the stick as well, in
+Run `hwreport` as your user after a session, on the stick as well, in
 Terminal (it reads the last session's log; on the stick copy the file off before
 you switch off, or keep the stick, which keeps it) and send the file it writes, plus your notes. If the desktop never
 appeared, also send `~/.local/state/freebsdx/freebsdx.log` and the output of

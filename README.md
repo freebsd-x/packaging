@@ -22,14 +22,14 @@ release bundles and boot images. Developer and test tools live in
 
 Trying it on a machine other than the development laptop:
 [ANOTHER-MACHINE.md](ANOTHER-MACHINE.md) (what to take, what to try, and
-`fbx-hwreport` for the report to bring back).
+`hwreport` for the report to bring back).
 
 ## Install the desktop
 
 ```sh
 packaging/mkpkg.sh                       # as you: build, then package out/
 sudo packaging/install.sh                # as root: install the newest package
-fbx-startx                               # as you, on a console
+startx                               # as you, on a console
 ```
 
 `mkpkg.sh` runs `ninja` on the build folder (`-C`, default `out`; `-n` skips
@@ -56,7 +56,7 @@ removal are clean, and it fetches missing dependencies. Then it:
 - restarts both services, so the new version runs without a reboot. If someone
   is signed in it asks first, because their desktop closes (`-r`: don't ask).
   With no terminal to ask on, or after a no, it only installs. A desktop
-  started with `fbx-startx` is left alone, and it prints what to run.
+  started with `startx` is left alone, and it prints what to run.
   `test-install.sh` tries these cases with stand-in commands.
 
 `-n` shows what it would do without doing it. `sudo packaging/install.sh -u`

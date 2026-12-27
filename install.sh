@@ -16,7 +16,7 @@
 # installed compositor to use them, and restart them: the sign-in screen comes
 # back as the new version, with no reboot. If someone is signed in, it asks
 # first, because their desktop closes; the answer is no unless you say yes.
-# A desktop started with fbx-startx is left alone: stop it and run the printed
+# A desktop started with startx is left alone: stop it and run the printed
 # command.
 #
 # Before anything changes, the system as it is is kept as a ZFS boot environment,
@@ -59,7 +59,7 @@ run() {
 [ "$DRY" -eq 1 ] || [ "$(id -u)" -eq 0 ] || die "must run as root (sudo $0 $*)"
 
 # The desktops on the screen, "pid user kind" a line: kind is person (signed
-# in), signin (the sign-in screen) or startx (fbx-startx, or a build folder's).
+# in), signin (the sign-in screen) or startx (by hand, or a build folder's).
 # pgrep -a: also the one this runs inside, in its Terminal. Test runs
 # (--headless, --virtual) never have the screen and don't count.
 desktops() {
@@ -101,7 +101,7 @@ installed() { pkg info -e "$1" 2>/dev/null; }
 # ── Uninstall ─────────────────────────────────────────────────────────────────
 if [ "$UNINSTALL" -eq 1 ]; then
     [ $# -eq 0 ] || die "-u takes no package"
-    desktop_running && die "a desktop is running; stop it first (fbx-stopx)"
+    desktop_running && die "a desktop is running; stop it first (stopx)"
     for svc in $SERVICES; do
         if [ -x "$PREFIX/etc/rc.d/$svc" ]; then
             run service "$svc" onestop || true
@@ -208,9 +208,9 @@ people=$(desktops | awk '$3 == "person" { print $2 }' | sort -u | paste -sd ' ' 
 if desktops | grep -q ' startx$'; then
     echo
     echo "=> A desktop is running, so the services were not restarted. Stop it"
-    echo "   (fbx-stopx), then, as root:"
+    echo "   (stopx), then, as root:"
     echo "     service xsessiond restart && service xblued restart"
-    echo "   and start the installed desktop as your user: fbx-startx"
+    echo "   and start the installed desktop as your user: startx"
     exit 0
 fi
 
@@ -246,5 +246,5 @@ else
     sh -c "$(restart_script)"
     echo "=> Installed and restarted."
     [ "$(sysrc -qn xsessiond_desktop 2>/dev/null)" = YES ] ||
-        echo "   Start the desktop as your user, on a console: fbx-startx"
+        echo "   Start the desktop as your user, on a console: startx"
 fi
