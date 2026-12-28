@@ -58,6 +58,8 @@ USES=		gl jpeg meson pkgconfig python:build ssl
 USE_GL=		egl gbm glesv2
 USE_LDCONFIG=	yes
 
+SUB_FILES=	pkg-message
+
 # No unit tests in the package, and no automagic dependency on gtest; voice
 # input (whisper.cpp) always, so every package's Assistant can listen. The helper
 # for shared folders needs Samba: it's a port of its own, net/freebsd-x-shares.
