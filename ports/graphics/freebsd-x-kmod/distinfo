@@ -1,5 +1,5 @@
-TIMESTAMP = 1798419972
-SHA256 (freebsd-x-xdrm-0.1.202612272120-04ad5f1d3710_GH0.tar.gz) = 2c41bcb8b47ddc45a4850b241a2226b6ee71d7a1190ab22437133a61a9eca89b
-SIZE (freebsd-x-xdrm-0.1.202612272120-04ad5f1d3710_GH0.tar.gz) = 596824
+TIMESTAMP = 1798452443
+SHA256 (freebsd-x-xdrm-0.1.202612280619-513af7baaa9d_GH0.tar.gz) = 5ef8b5566670724f1511bf05db9983fad9c0692ea0e80f70cdcd0817485d0bfb
+SIZE (freebsd-x-xdrm-0.1.202612280619-513af7baaa9d_GH0.tar.gz) = 602459
 SHA256 (freebsd-x-xtfs-6d1dc73692a6_GH0.tar.gz) = fec92476c534b796b5fc556cef650fcfdff3c2104f83be782fac60077175d6b4
 SIZE (freebsd-x-xtfs-6d1dc73692a6_GH0.tar.gz) = 133126

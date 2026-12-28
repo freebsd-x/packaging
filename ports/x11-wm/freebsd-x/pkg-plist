@@ -81,6 +81,7 @@ include/freebsdx/shared/protocol/desktop.h
 include/freebsdx/shared/protocol/display.h
 include/freebsdx/shared/protocol/files.h
 include/freebsdx/shared/protocol/input.h
+include/freebsdx/shared/protocol/local_ai.h
 include/freebsdx/shared/protocol/media_folder.h
 include/freebsdx/shared/protocol/network.h
 include/freebsdx/shared/protocol/power.h
@@ -240,6 +241,7 @@ share/freebsdx/apps/AppManager.xapp/Resources/icon.svg
 share/freebsdx/apps/AppManager.xapp/manifest.json
 share/freebsdx/apps/Archive.xapp/Resources/icon.svg
 share/freebsdx/apps/Archive.xapp/manifest.json
+share/freebsdx/apps/Assistant.xapp/Resources/freebsdx-local-model
 share/freebsdx/apps/Assistant.xapp/Resources/icon.svg
 share/freebsdx/apps/Assistant.xapp/manifest.json
 share/freebsdx/apps/Browser.xapp/Resources/icon.svg
