@@ -228,12 +228,12 @@ cat > "$w/rpkg" <<P
 #!/bin/sh
 exec pkg -r $rec -o PKG_DBDIR=$w/rdb -o INSTALL_AS_USER=yes -o RUN_SCRIPTS=no "\$@"
 P
-chmod +x "$w/rpkg"
+chmod +x "$w/rpkg"; : > "$w/local.lua"
 "$w/rpkg" add -M "$w/dist/freebsd-x-1.0.1.pkg" > /dev/null; "$w/rpkg" add -M "$w/bdist/FreeBSD-runtime-15.2.pkg" > /dev/null
 refresh() {    # when this system started [a pkg for the partition]
     : > "$w/rlog"
     FBX_UPDATE_PKG="$w/pkg" FBX_UPDATE_RPKG="${2:-$w/rpkg}" FBX_UPDATE_RECOVERY="$rec" FBX_UPDATE_RDONE="$w/rdone" FBX_UPDATE_RLOG="$w/rlog" FBX_UPDATE_BOOTED="$1" TMPDIR="$w" \
-        FBX_UPDATE_NETS="$w/nets" FBX_UPDATE_ZPOOL="$w/zpool" \
+        FBX_UPDATE_NETS="$w/nets" FBX_UPDATE_ZPOOL="$w/zpool" FBX_UPDATE_BOOTMENU="$w/local.lua" \
         sh "$updater" recovery < /dev/null || true
 }
 rhas() { echo "$(cat "$rec/usr/local/share/fbx/version") $(cat "$rec/usr/local/share/fbx/freebsd") $(ls "$rec/etc")"; }
@@ -242,6 +242,8 @@ now=$(($(date +%s) + 60)); here=$(cat "$w/root/usr/local/share/fbx/version") fb=
 refresh "$now"; want "recovery: one that never was whole is left alone" "$(rhas)" "1.0.1 15.2 "
 : > "$rec/etc/freebsdx-recovery"; touch -t 202601020304 "$rec/etc/freebsdx-recovery"
 refresh 1000; want "recovery: not before a start with the new version" "$(rhas)" "1.0.1 15.2 freebsdx-recovery"
+want "recovery: (the log says why)" "$(grep -c 'Waits until' "$w/rlog")" 1
+rm "$w/local.lua"; refresh 1000; want "recovery: another system's isn't looked at" "$(rhas) $(wc -c < "$w/rlog" | tr -d ' ')" "1.0.1 15.2 freebsdx-recovery 0"; : > "$w/local.lua"
 refresh "$now"; want "recovery: waits where the fetched packages are gone" "$(rhas)" "1.0.1 15.2 freebsdx-recovery"
 # (From a folder pkg keeps no copy. Fetched, there's one, by a name with a sum, and a link to it.)
 for f in "$w/dist/freebsd-x-$here" "$w/bdist/FreeBSD-runtime-$fb"; do

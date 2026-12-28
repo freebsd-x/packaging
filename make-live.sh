@@ -19,6 +19,8 @@
 #       /usr/src; without that source their screen stays in text mode, with no desktop)
 #   -K  the public key releases are signed with: an installed computer then finds its
 #       updates (mkupdates.sh). Without it, it has no update source
+#   -U  it installs on USB drives only, never on a disk in the computer: to try it on one
+#       that's in use
 #   -T  for the virtual machine test: also talks on the serial port
 #
 # What the desktop needs comes from pkg's cache on this computer, in the
@@ -38,11 +40,11 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 STICK='' PKG='' KMOD='' WORK='' OUT='' TEST=0
 usage() { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 2; }
 die() { echo "make-live: $*" >&2; exit 1; }
-FWDIR= LOADER= UPKEY=
-while getopts i:p:k:w:o:f:b:K:T opt; do
+FWDIR= LOADER= UPKEY= USB=0
+while getopts i:p:k:w:o:f:b:K:UT opt; do
     case $opt in
         i) STICK=$OPTARG ;; p) PKG=$OPTARG ;; k) KMOD=$OPTARG ;;
-        w) WORK=$OPTARG ;; o) OUT=$OPTARG ;; f) FWDIR=$OPTARG ;; b) LOADER=$OPTARG ;; K) UPKEY=$OPTARG ;; T) TEST=1 ;; *) usage ;;
+        w) WORK=$OPTARG ;; o) OUT=$OPTARG ;; f) FWDIR=$OPTARG ;; b) LOADER=$OPTARG ;; K) UPKEY=$OPTARG ;; U) USB=1 ;; T) TEST=1 ;; *) usage ;;
     esac
 done
 [ "$(id -u)" -ne 0 ] || die "run it as your own user; it needs no root"
@@ -94,6 +96,7 @@ inroot update || die "its packages cannot be read (see $LOG)"
 # gcc's, which openblas brings, are 32-bit). pkg is for the installer.
 BASE="FreeBSD-set-minimal FreeBSD-kernel-generic FreeBSD-bluetooth FreeBSD-sound FreeBSD-devmatch
     FreeBSD-kerberos-lib FreeBSD-libexecinfo FreeBSD-clibs-lib32 FreeBSD-firmware-iwm pkg"
+[ $TEST = 0 ] || BASE="$BASE FreeBSD-ctl"      # (test-usb-install.sh's made-up USB drive)
 # shellcheck disable=SC2086  # names, one word each
 inroot install $BASE || die "FreeBSD could not be installed (see $LOG)"
 
@@ -180,19 +183,25 @@ fromstick rquery %n freebsd-x || die "the desktop is not in the catalogue (see $
 fromstick install -U -n -y $INSTALLS $FIRMWARE $UPDATES || true
 tail -20 "$LOG" | grep -q "^Number of packages to be installed: " || die "something to install is missing (see $LOG)"
 
-# For the test: a security update of FreeBSD's, made up. A small package of it with a later
+# For the test: security updates of FreeBSD's, made up. A small package of it with a later
 # version, in a repository of its own, signed; the installed system gets it (rc.local.installed).
+# And the loader's, with some bytes more at its end (they do nothing, but tell it from the other).
 if [ $TEST -eq 1 ]; then
-    TRYPKG=libbegemot
-    try=$ROOT$STICK_DIR/try-update; mkdir -p "$try/repo" "$try/conf" "$WORK/bump"
-    f=$(ls "$POOL"/FreeBSD-$TRYPKG-15*.pkg | head -1); [ -n "$f" ] || die "no FreeBSD-$TRYPKG to try an update with"
-    tar -xf "$f" -C "$WORK/bump" 2>> "$LOG"
-    python3 - "$WORK/bump/+MANIFEST" <<'P' || die "no made-up update"
+    try=$ROOT$STICK_DIR/try-update; mkdir -p "$try/repo" "$try/conf"
+    for p in libbegemot bootloader; do
+        b=$WORK/bump-$p; mkdir "$b"
+        f=$(ls "$POOL"/FreeBSD-$p-[0-9]*.pkg | head -1); [ -n "$f" ] || die "no FreeBSD-$p to try an update with"
+        tar -xf "$f" -C "$b" 2>> "$LOG"
+        if [ $p = bootloader ]; then
+            chmod u+w "$b/boot/loader.efi" && jot -b FBXNEWLOADER -s '' 42 | dd bs=512 conv=sync 2>/dev/null >> "$b/boot/loader.efi" && chmod u-w "$b/boot/loader.efi" || die "no made-up loader"
+        fi
+        python3 - "$b/+MANIFEST" <<'P' && pkg create -M "$b/+MANIFEST" -r "$b" -o "$try/repo" >> "$LOG" 2>&1 || die "no made-up update (see $LOG)"
 import json, sys
 m = json.load(open(sys.argv[1])); m["version"] += "p99"
 json.dump(m, open(sys.argv[1], "w"))
 P
-    pkg create -M "$WORK/bump/+MANIFEST" -r "$WORK/bump" -o "$try/repo" >> "$LOG" 2>&1 && pkg repo "$try/repo" "$WORK/try.key" >> "$LOG" 2>&1 || die "no made-up update (see $LOG)"
+    done
+    pkg repo "$try/repo" "$WORK/try.key" >> "$LOG" 2>&1 || die "no made-up update (see $LOG)"
     openssl rsa -in "$WORK/try.key" -pubout -out "$try/key.pub" 2>> "$LOG"
     echo 'FreeBSD-base: { url: "file:///var/db/fbx-try-update/repo", signature_type: "pubkey", pubkey: "/var/db/fbx-try-update/key.pub", enabled: yes }' > "$try/conf/base.conf"
 fi
@@ -219,6 +228,7 @@ xsessiond_enable="YES"
 xsessiond_desktop="YES"
 xsessiond_compositor="/usr/local/bin/freebsdx"
 xsessiond_autologin="live"
+freebsdx_wifi_enable="YES"
 sendmail_enable="NONE"
 EOF
 # The loader for a BIOS, with graphics: FreeBSD's own has none. (A new file, not written over:
@@ -236,6 +246,7 @@ else
 fi
 serial=
 [ "$TEST" -eq 0 ] || serial='boot_multicons="YES"
+loader_menu_frame="ascii"
 console="efi,vidconsole,comconsole"
 autoboot_delay="1"'
 file boot/loader.conf <<EOF
@@ -246,6 +257,7 @@ EOF
 file firstboot < /dev/null
 # This is the live stick: without it xsessiond signs nobody in unasked, and installs nothing.
 file etc/freebsdx-live < /dev/null
+[ $USB = 0 ] || file etc/freebsdx-live-usb-only < /dev/null
 
 # The desktop package's own script makes this account (it follows pkg's --rootdir); an older
 # package's did not, so then here, the same way.
@@ -298,12 +310,14 @@ test_disk() {
 }
 # FreeBSD-X onto it, with the helper the installer app uses, and into it a script that
 # tells how it goes there (the installer itself puts nothing for tests in).
+# Which disk, as the installer's page says it: the helper installs on the very one that was shown.
+which_disk() { /usr/local/libexec/xinstalld disks | awk -F '\t' -v d="$1" '$1 == d { printf "disk=%s\ndisk_bytes=%s\ndisk_model=%s\ndisk_serial=%s\n", $1, $2, $4, $5 }'; }
 LOCK=               # (FBXTRYLOCK: encrypted, with this password)
 if test_disk; then
     wait_for live xshell || say "FAIL desktop by itself"
     sleep 15; say "wait: desktop"; sleep 6
     /usr/local/libexec/xinstalld disks
-    { printf 'disk=nda0\ndisk_bytes=21474836480\n'
+    { which_disk nda0
       printf 'login=sam\nfull_name=Sam Lee\npassword_hash=%s\n' "$(openssl passwd -6 trythis)"
       printf 'root_password=0\nhostname=tryout\nkeyboard=us\nlocale=en_US.UTF-8\ntimezone=Asia/Seoul\n'
       [ -z "$LOCK" ] || printf 'disk_password=battery staple\n'
@@ -335,6 +349,86 @@ if test_disk; then
             umount /tmp/t
         else say "FAIL no recovery partition"; fi
     else say "install FAIL (rc $rc)"; fi
+    sleep 3; poweroff; exit
+fi
+# test-usb-install.sh: onto a USB drive, beside a disk of the computer's own that must stay as it is to the
+# byte. Both made up, and no others ever: bhyve, their sizes to the byte, their serial numbers, nothing on them.
+usb_test() {
+    [ "$(sysctl -n kern.vm_guest)" = bhyve ] && [ -e /dev/nda0 ] && [ -e /dev/ada0 ] &&
+        [ "$(diskinfo -s nda0)" = FBXTRYOWN ] && [ "$(diskinfo nda0 | cut -f3)" = 4294967296 ] &&
+        [ "$(diskinfo -s ada0)" = FBXTRYUSB ] && [ "$(diskinfo ada0 | cut -f3)" -ge 21474836480 ] && nothing_in nda0 && nothing_in ada0
+}
+if usb_test; then
+    wait_for live xshell || say "FAIL desktop by itself"
+    # (The second may be a real USB drive, which test-usb-install.sh emptied and lent to this machine.)
+    # The computer's own: names as any computer with FreeBSD-X or FreeBSD has them, the pool's above all.
+    gpart create -s gpt nda0 > /dev/null && gpart add -t efi -s 64m -l fbx-efi nda0 > /dev/null && gpart add -t freebsd-swap -s 256m -l fbx-swap nda0 > /dev/null &&
+        gpart add -t freebsd-ufs -s 256m -l fbx-recovery nda0 > /dev/null && newfs -U /dev/nda0p3 > /dev/null && mkdir -p /tmp/ownr && mount /dev/nda0p3 /tmp/ownr &&
+        mkdir /tmp/ownr/etc && touch /tmp/ownr/etc/freebsdx-recovery && umount /tmp/ownr &&
+        gpart add -t freebsd-zfs -l fbx-system nda0 > /dev/null && newfs_msdos -F 16 /dev/nda0p1 > /dev/null &&
+        zpool create -f -m none -R /tmp/own zroot /dev/nda0p4 && zfs create -o mountpoint=none zroot/ROOT &&
+        zfs create -o mountpoint=/ zroot/ROOT/default && echo mine > /tmp/own/mine && zpool set bootfs=zroot/ROOT/default zroot &&
+        zpool export zroot && say "own disk made ok" || say "FAIL making the computer's own disk"
+    say "own $(md5 -q /dev/nda0)"
+    # bhyve has no USB drives. The second disk is given a name as they have (da0) by FreeBSD's own made-up
+    # SCSI, and the tool that tells what is on USB says so of it. (Started from, it is ada0: a name that
+    # changes, as a real drive's does without the stick beside it.)
+    kldload -n ctl && ctladm create -b block -S FBXTRYUSB -o file=/dev/ada0 -o vendor=FBX -o product=TryDrive &&
+        ctladm port -o on -p "$(ctladm portlist | awk '/camsim/ { print $1; exit }')" || say "FAIL making the USB drive"
+    i=0; while [ ! -e /dev/da0 ] && [ $i -lt 20 ]; do sleep 1; i=$((i + 1)); done
+    mv /sbin/camcontrol /sbin/camcontrol.real && printf '#!/bin/sh\n/sbin/camcontrol.real "$@" | sed "s/ on camsim0 bus/ on umass-sim0 bus/"\n' > /sbin/camcontrol &&
+        chmod 755 /sbin/camcontrol && camcontrol devlist -v | tee /dev/stderr | grep -A 1 umass-sim0 | grep -q '(.*da0' && say "drive made ok" || say "FAIL no made-up USB drive"
+    touch /etc/freebsdx-live-usb-only
+    /usr/local/libexec/xinstalld disks
+    install_on() {      # disk
+        { which_disk "$1"
+          printf 'login=sam\nfull_name=Sam Lee\npassword_hash=%s\n' "$(openssl passwd -6 trythis)"
+          printf 'root_password=0\nhostname=tryout\nkeyboard=us\nlocale=en_US.UTF-8\ntimezone=Asia/Seoul\n'
+        } | /usr/local/libexec/xinstalld run
+    }
+    install_on nda0 && say "FAIL it installs on the computer's own disk"
+    grep -q "USB drives only" /var/log/freebsdx-install.log && say "own disk refused ok" || say "FAIL refused for another reason"
+    install_on da0; rc=$?
+    echo "==== freebsdx-install.log"; tail -60 /var/log/freebsdx-install.log; cat /var/run/freebsdx-install
+    [ $rc -eq 0 ] || say "FAIL the installation (rc $rc)"
+    say "own $(md5 -q /dev/nda0)"
+    gpart show -l da0
+    [ -z "$(gpart show -l da0 | grep -E ' fbx-(efi|swap|system|recovery) ')" ] || say "FAIL a name that another disk may have"
+    p=$(zpool import 2>/dev/null | awk '$1 == "pool:" && $2 ~ /^fbxusb/ { print $2; exit }')
+    if [ -n "$p" ] && mkdir -p /tmp/t && zpool import -f -N -R /tmp/t "$p" && mount -t zfs "$p/ROOT/default" /tmp/t; then
+        cat > /tmp/t/etc/rc.local <<'USB' && chmod 755 /tmp/t/etc/rc.local || say "FAIL no script for the drive's system"
+#!/bin/sh
+# For test-usb-install.sh only, put in by the test: how the system on the USB drive starts.
+# Started on a real computer from it: nothing of this, and an ordinary system.
+[ "$(sysctl -n kern.vm_guest)" = bhyve ] || exit 0
+( exec > /dev/ttyu0 2>&1 < /dev/null
+say() { echo; echo "LIVE: $*"; }
+wait_for() { i=0; while ! pgrep -u "$1" -x "$2" > /dev/null && [ $i -lt 90 ]; do sleep 1; i=$((i + 1)); done; pgrep -u "$1" -x "$2" > /dev/null; }
+say up
+case $(mount | head -1) in fbxusb*) say "from its own pool ok" ;; *) say "FAIL started from $(mount | head -1)" ;; esac
+[ "$(zpool list -H -o name | wc -l | tr -d ' ')" = 1 ] || say "FAIL another pool is open: $(zpool list -H -o name | tr '\n' ' ')"
+cat /etc/fstab; swapinfo; mount
+swapinfo | grep -q nda0 && say "FAIL it swaps to the computer's disk"
+[ "$(swapinfo | wc -l)" -gt 1 ] && say "swap ok" || say "FAIL no swap"
+mount | grep -E '(nda0|gpt/fbx-efi) ' && say "FAIL it uses the computer's EFI partition"
+mount | grep -q ' on /boot/efi ' && say "efi ok" || say "FAIL its own EFI partition is not there"
+wait_for xgreeter freebsdx && say "sign-in screen ok (${i}s)" || say "FAIL sign-in screen"
+sleep 12; say "wait: sign-in"; sleep 5
+wait_for sam xshell && say "desktop ok (${i}s)" || say "FAIL desktop after signing in"
+sleep 15; say "wait: signed-in"; sleep 6
+pgrep -u sam -x xshell > /dev/null || say "FAIL desktop went away"
+echo "==== freebsdx.log"; tail -40 /var/log/freebsdx.log
+# The computer has a Recovery, and it isn't this system's: neither offered here nor brought up to date.
+[ -c /dev/gpt/fbx-recovery ] && [ ! -e /boot/lua/local.lua ] || say "FAIL not as the computer's Recovery is found"
+printf 'network={\n}\n' >> /etc/wpa_supplicant.conf; /usr/local/libexec/freebsdx-update recovery
+[ ! -s /var/log/freebsdx-recovery.log ] && say "other recovery left alone ok" || { say "FAIL it went to the computer's Recovery"; cat /var/log/freebsdx-recovery.log; }
+say "own $(md5 -q /dev/nda0)"
+say end; sleep 5; poweroff ) &
+USB
+        printf 'boot_multicons="YES"\nconsole="efi,comconsole"\nautoboot_delay="1"\n' >> /tmp/t/boot/loader.conf
+        sed -i '' '/^ttyu0/s/onifconsole/off/' /tmp/t/etc/ttys
+        umount /tmp/t; zpool export "$p" && say "install ok" || say "FAIL export"
+    else say "FAIL no pool with a name of its own"; zpool import; fi
     sleep 3; poweroff; exit
 fi
 wait_for live xshell && say "desktop by itself ok (${i}s)" || say "FAIL desktop by itself"
@@ -513,6 +607,8 @@ awk -F: '$2 == "" { bad = 1 } END { exit bad }' /etc/master.passwd || say "FAIL 
 if bectl list -H | awk '$1 ~ /^reset\./ && $2 ~ /N/ { ok = 1 } END { exit !ok }'; then
     # The last start: the reset system. (What's above is true of it too: sam signs in, the name, the clock.)
     say "the reset system starts ok"
+    # (By the loader of the update, which is newer than this system.)
+    grep -qa FBXNEWLOADER /boot/efi/EFI/freebsd/loader.efi && say "started by the new loader ok" || say "FAIL the EFI partition has another loader"
     [ ! -e /var/db/fbx-added ] || say "FAIL it has what was added later"
     [ "$(cat /home/sam/편지.txt)" = dear ] && [ "$(stat -f %Su /home/ann/hers)" = ann ] && id ann > /dev/null && say "people and files stayed ok" || say "FAIL somebody or their files are gone"
     pkg check -d -a -q && pkg check -s -q freebsd-x && say "its packages ok" || say "FAIL the reset system's packages"
@@ -581,7 +677,19 @@ if [ -n "$again" ]; then
     be=$(bectl list -H | awk '$1 ~ /^freebsdx-/ && $2 == "-" { print $1 }' | tail -1)
     [ -n "$be" ] && at=$(bectl mount "$be") && [ "$(pkg -r "$at" query %v FreeBSD-libbegemot)" = "$old" ] && bectl umount "$be" && say "restore point ok" || say "FAIL no way back from the update"
     unset FBX_UPDATE_BASE
-    pkg check -s -q FreeBSD-libbegemot || say "FAIL the updated files are not right"
+    pkg check -s -q FreeBSD-libbegemot && pkg check -s -q FreeBSD-bootloader || say "FAIL the updated files are not right"
+    # The loader on the EFI partition is the new one too, in both its places: the starts after this one use it.
+    grep "^The loader:" /var/log/freebsdx-update.log; ls -lR /boot/efi/EFI
+    grep -qa FBXNEWLOADER /boot/loader.efi && cmp /boot/loader.efi /boot/efi/EFI/freebsd/loader.efi && cmp /boot/loader.efi /boot/efi/EFI/BOOT/BOOTX64.EFI &&
+        [ ! -e /var/db/freebsdx-loader ] && say "new loader ok" || say "FAIL the loader on the EFI partition was not renewed"
+    # The recovery partition gets the same: as if this system had started since. (pkg keeps no copy of
+    # what it takes from a folder; fetched, there's one.)
+    mkdir -p /var/cache/pkg; cp $D/repo/FreeBSD-*p99.pkg /var/cache/pkg/
+    FBX_UPDATE_BOOTED=$(($(date +%s) + 60)) lockf -t 120 /var/run/freebsdx-recovery.lock $U recovery; cat /var/log/freebsdx-recovery.log
+    mkdir -p /tmp/r && fsck_ffs -n /dev/gpt/fbx-recovery > /dev/null && mount -r /dev/gpt/fbx-recovery /tmp/r && [ -e /tmp/r/etc/freebsdx-recovery ] &&
+        [ "$(pkg --rootdir /tmp/r query %v FreeBSD-libbegemot)" = "${old}p99" ] && grep -qa FBXNEWLOADER /tmp/r/boot/loader.efi &&
+        say "recovery refreshed ok" || say "FAIL the recovery partition was not refreshed"
+    umount /tmp/r
     e=$(bectl list -H | awk '$1 ~ /^reset\./ { print $1; exit }')
     [ -n "$e" ] && bectl activate "$e" && say "reset system next" || say "FAIL no reset system to start"
 else

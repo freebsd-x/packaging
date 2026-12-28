@@ -125,7 +125,7 @@ off 60
 tell
 good=1
 grep -q "LIVE: went back ok" "$LOG" && grep -q "LIVE: desktop ok" "$LOG" || good=
-for w in "update source ok" "update found ok" "update installed ok" "restore point ok"; do grep -q "LIVE: $w" "$LOG" || { say "FAIL no word of: $w"; good=; }; done
+for w in "update source ok" "update found ok" "update installed ok" "restore point ok" "new loader ok" "recovery refreshed ok"; do grep -q "LIVE: $w" "$LOG" || { say "FAIL no word of: $w"; good=; }; done
 for w in "reset ok" "starts it ok" "nothing added since ok"; do grep -q "LIVE: $w" "$OUT/serial-3.log" || { say "FAIL no word of: $w"; good=; }; done
 say "=> the system reset to how it was installed"
 start serial-5.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
@@ -137,7 +137,7 @@ snap 6-reset
 wait_for end 120 || snap 6-late
 off 60
 tell
-for w in "desktop ok" "people and files stayed ok" "its packages ok"; do grep -q "LIVE: $w" "$LOG" || { say "FAIL no word of: $w"; good=; }; done
+for w in "desktop ok" "people and files stayed ok" "its packages ok" "started by the new loader ok"; do grep -q "LIVE: $w" "$LOG" || { say "FAIL no word of: $w"; good=; }; done
 say "=> Recovery again: everything removed"
 start serial-6.log -s 5,nvme,"$OUT/disk.raw",ser=$SERIAL
 open_disk "shorter horse"
