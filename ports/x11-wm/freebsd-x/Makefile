@@ -1,13 +1,16 @@
 PORTNAME=	freebsd-x
 # Set, with GH_TUPLE, by packaging/ports/update.sh: the project version and
 # the date of the newest commit pinned, so each snapshot is an upgrade.
-DISTVERSION=	1.0.0.202612280853
+DISTVERSION=	1.0.0.202612281150
 CATEGORIES=	x11-wm wayland
 # FreeBSD-X's own ffmpeg, without its GPL parts: files/mkffmpeg.sh makes it and
-# checks it. The script and its version are packaging/mkffmpeg.sh's (update.sh).
-MASTER_SITES=	https://ffmpeg.org/releases/:ffmpeg
-DISTFILES=	ffmpeg-${FFMPEG_VERSION}.tar.xz:ffmpeg
-EXTRACT_ONLY=	${_DISTFILES:Nffmpeg-*}
+# checks it; and its own llama.cpp, with code for each kind of processor, which
+# files/mkllama.sh makes. The scripts and versions are packaging's (update.sh).
+MASTER_SITES=	https://ffmpeg.org/releases/:ffmpeg \
+		https://github.com/ggml-org/llama.cpp/archive/refs/tags/${LLAMA_VERSION}.tar.gz?dummy=/:llama
+DISTFILES=	ffmpeg-${FFMPEG_VERSION}.tar.xz:ffmpeg \
+		llama.cpp-${LLAMA_VERSION}.tar.gz:llama
+EXTRACT_ONLY=	${_DISTFILES:Nffmpeg-*:Nllama.cpp-*}
 
 MAINTAINER=	freebsd-x@users.noreply.github.com
 COMMENT=	Desktop for FreeBSD: compositor, shell, toolkit and apps
@@ -25,7 +28,8 @@ CONFLICTS_INSTALL=	xinit
 
 DATADIR=	${PREFIX}/share/freebsdx
 
-BUILD_DEPENDS=	glslc:graphics/shaderc \
+BUILD_DEPENDS=	cmake:devel/cmake-core \
+		glslc:graphics/shaderc \
 		gmake:devel/gmake \
 		nasm:devel/nasm \
 		v4l_compat>0:multimedia/v4l_compat \
@@ -64,9 +68,10 @@ SUB_FILES=	pkg-message
 # input (whisper.cpp) always, so every package's Assistant can listen. The helper
 # for shared folders needs Samba: it's a port of its own, net/freebsd-x-shares.
 MESON_ARGS=	-Dtests=disabled -Dvoice=enabled -Dwindows_shares=disabled \
-		-Dffmpeg=${WRKDIR}/ffmpeg-own
+		-Dffmpeg=${WRKDIR}/ffmpeg-own -Dllama=${WRKDIR}/llama-own
 
 FFMPEG_VERSION=	9.0.2
+LLAMA_VERSION=	b10975
 
 # The platform is one meson build over many repos, laid out as the manifest
 # (github.com/freebsd-x/manifest) lays them out; the root meson.build and
@@ -74,12 +79,12 @@ FFMPEG_VERSION=	9.0.2
 USE_GITHUB=	nodefault
 # BEGIN GH_TUPLE (update.sh)
 GH_TUPLE=	freebsd-x:protocol:32bea66c86cd:protocol/include \
-		freebsd-x:xserver:186fdfc4d1e0:xserver/core/xserver \
+		freebsd-x:xserver:ff91d49bbf78:xserver/core/xserver \
 		freebsd-x:wayland-bridge:4159e571e1ed:wayland_bridge/core/wayland-bridge \
-		freebsd-x:xkit:6fa2a0c34501:xkit/sdk/xkit \
+		freebsd-x:xkit:40bfb76bbaff:xkit/sdk/xkit \
 		freebsd-x:xrender:e756b5209f2c:xrender/sdk/xrender \
 		freebsd-x:xweb:1d626788a19e:xweb/sdk/xweb \
-		freebsd-x:x2d:c28ae9269f85:x2d/sdk/x2d \
+		freebsd-x:x2d:4b628acdc0d7:x2d/sdk/x2d \
 		freebsd-x:x3d:1f54dae9697b:x3d/sdk/x3d \
 		freebsd-x:xgame:e982b1e559cd:xgame/sdk/xgame \
 		freebsd-x:xshell:0836c3eca432:xshell/core/xshell \
@@ -89,13 +94,13 @@ GH_TUPLE=	freebsd-x:protocol:32bea66c86cd:protocol/include \
 		freebsd-x:xtfs:6d1dc73692a6:xtfs/kernel/xtfs \
 		freebsd-x:AppManager:938669cfa8d2:appmanager/apps/AppManager.xapp \
 		freebsd-x:Archive:8e8c05b6da66:archive/apps/Archive.xapp \
-		freebsd-x:Assistant:214813831719:assistant/apps/Assistant.xapp \
+		freebsd-x:Assistant:372582f83b15:assistant/apps/Assistant.xapp \
 		freebsd-x:Browser:2cb52d27bb2f:browser/apps/Browser.xapp \
 		freebsd-x:Calculator:b06d1d6810f0:calculator/apps/Calculator.xapp \
 		freebsd-x:Calendar:bb21e76d9844:calendar/apps/Calendar.xapp \
 		freebsd-x:Camera:5549b98a54f6:camera/apps/Camera.xapp \
 		freebsd-x:Clock:61bfd2004d3b:clock/apps/Clock.xapp \
-		freebsd-x:Code:5ca0b231b766:code/apps/Code.xapp \
+		freebsd-x:Code:2d91dec1de54:code/apps/Code.xapp \
 		freebsd-x:ColorPicker:ca6c1294ac39:colorpicker/apps/ColorPicker.xapp \
 		freebsd-x:Contacts:6ac7262113ba:contacts/apps/Contacts.xapp \
 		freebsd-x:DemoApp:b03a259b9514:demoapp/apps/DemoApp.xapp \
@@ -119,9 +124,9 @@ GH_TUPLE=	freebsd-x:protocol:32bea66c86cd:protocol/include \
 		freebsd-x:VideoPlayer:f1435fda778a:videoplayer/apps/VideoPlayer.xapp \
 		freebsd-x:Weather:f0d1be3f3025:weather/apps/Weather.xapp \
 		freebsd-x:Welcome:562d5cb4b634:welcome/apps/Welcome.xapp \
-		freebsd-x:tools:a4774a783620:tools/tools \
-		freebsd-x:scripts:a7b0754f82b2:scripts/scripts \
-		freebsd-x:build:30ac36a2d2c5:build/build
+		freebsd-x:tools:96a0b55ad697:tools/tools \
+		freebsd-x:scripts:ecdda909a22b:scripts/scripts \
+		freebsd-x:build:517219bc2c12:build/build
 # END GH_TUPLE
 
 post-extract:
@@ -134,6 +139,10 @@ pre-configure:
 	${LN} -sf ${_DISTDIR}/ffmpeg-${FFMPEG_VERSION}.tar.xz ${WRKDIR}/ffmpeg/
 	${SETENV} ${MAKE_ENV} ${SH} ${FILESDIR}/mkffmpeg.sh -w ${WRKDIR}/ffmpeg \
 		-o ${WRKDIR}/ffmpeg-own -j ${MAKE_JOBS_NUMBER}
+	@${MKDIR} ${WRKDIR}/llama ${WRKDIR}/llama-own
+	${LN} -sf ${_DISTDIR}/llama.cpp-${LLAMA_VERSION}.tar.gz ${WRKDIR}/llama/
+	${SETENV} ${MAKE_ENV} ${SH} ${FILESDIR}/mkllama.sh -w ${WRKDIR}/llama \
+		-o ${WRKDIR}/llama-own -j ${MAKE_JOBS_NUMBER}
 
 post-install:
 	# The boot services; freebsdx's own rc.d still starts the old xserver.

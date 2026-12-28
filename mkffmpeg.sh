@@ -73,7 +73,7 @@ for c in LIBOPENH264_ENCODER V4L2_INDEV LAVFI_INDEV AAC_ENCODER MJPEG_ENCODER PN
 done
 [ "$(uname -m)" != amd64 ] || grep -q '^#define HAVE_X86ASM 1' config.h || die "nasm isn't used"
 
-gmake -j"$JOBS" > make.txt 2>&1 || { grep -m5 'error' make.txt >&2; die "it didn't build (workdir's build/make.txt)"; }
+gmake -j"$JOBS" > make.txt 2>&1 || { grep -m5 'error' make.txt >&2 || true; die "it didn't build (workdir's build/make.txt)"; }
 gmake install DESTDIR="$OUT" > install.txt 2>&1 || die "it couldn't be put in place (workdir's build/install.txt)"
 rm -rf "$OUT$PREFIX/share"
 # With its licence, how it was made, and of what (mksources.sh goes by SOURCE).

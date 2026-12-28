@@ -75,7 +75,7 @@ cmake -G Ninja -S $SRC -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cc
 # (The libraries for the processors are asked for by name: nothing links to them.)
 CPUS=$(ninja -C build -t targets all | sed -n 's/^\(ggml-cpu-[a-z0-9_.]*\): phony$/\1/p' | sort -u)
 [ -n "$CPUS" ] || die "no libraries for the processors"
-ninja -C build -j"$JOBS" llama-server $CPUS > make.txt 2>&1 || { grep -m5 'error:' make.txt >&2; die "it didn't build (workdir's make.txt)"; }
+ninja -C build -j"$JOBS" llama-server $CPUS > make.txt 2>&1 || { grep -m5 'error:\|^FAILED\|not found' make.txt >&2 || true; die "it didn't build (workdir's make.txt)"; }
 
 P=$OUT$PREFIX
 rm -rf "$P" && mkdir -p "$P/bin" "$P/lib" "$P/licence"
@@ -89,6 +89,16 @@ for l in build/bin/libggml-cpu-*.so; do install -m 755 "$l" "$P/lib/" && strip -
 cp $SRC/LICENSE "$P/licence/LICENSE"
 cp $SRC/licenses/LICENSE-jsonhpp "$P/licence/"
 cp $SRC/vendor/cpp-httplib/LICENSE "$P/licence/LICENSE-cpp-httplib"
+# (Two parts of ggml are others', under the MIT licence too: their notices are only in the source.)
+CPU=$SRC/ggml/src/ggml-cpu
+{
+    echo "In ggml, made by others and under this licence:"
+    sed -n 's|^// \(Copyright .*Mozilla.*\)|  Fast multiplying of matrices (llamafile): \1|p' $CPU/llamafile/sgemm.cpp
+    sed -n 's|^// MIT licensed\. \(Copyright .*Peng\)\.$|  YaRN: \1|p' $CPU/ops.cpp
+    echo
+    sed -n '/^\/\/ Permission is hereby granted/,/^\/\/ SOFTWARE\.$/s|^// \{0,1\}||p' $CPU/llamafile/sgemm.cpp
+} > "$P/licence/LICENSE-ggml-parts"
+[ "$(grep -c '^  .*Copyright' "$P/licence/LICENSE-ggml-parts")" = 2 ] && grep -q '^SOFTWARE\.$' "$P/licence/LICENSE-ggml-parts" || die "the notices in ggml's source aren't as expected"
 cp "$SELF" "$P/licence/mkllama.sh"
 echo "$TAR $SHA256 $SITE/$VERSION.tar.gz" > "$P/licence/SOURCE"
 

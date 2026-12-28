@@ -161,6 +161,11 @@ if [ ! -f "$P/lib/freebsdx/llama/licence/SOURCE" ]; then
     why="no llama.cpp of our own in the build: packaging/mkllama.sh -o DIR, then meson configure $BUILD -Dllama=DIR"
     [ "$STALE_OK" -eq 1 ] || die "$why (or -S for a test package)"
     echo "mkpkg: -S: $why" >&2
+elif [ ! -f "$P/lib/freebsdx/llama/licence/LICENSE-ggml-parts" ]; then
+    # (Made before 2026-12-29: two notices that have to come with every copy aren't in it.)
+    why="the build's llama.cpp lacks some of its licences: make it again with packaging/mkllama.sh"
+    [ "$STALE_OK" -eq 1 ] || die "$why (or -S for a test package)"
+    echo "mkpkg: -S: $why" >&2
 fi
 
 # The SDK's static libraries go into other people's programs: without their debug

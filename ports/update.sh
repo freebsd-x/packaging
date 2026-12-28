@@ -86,6 +86,12 @@ mkdir -p "$DESKTOP/files"
 cp "$HERE/../mkffmpeg.sh" "$DESKTOP/files/mkffmpeg.sh"
 sed -i '' "s/^FFMPEG_VERSION=.*/FFMPEG_VERSION=	$ff/" "$DESKTOP/Makefile"
 echo "=> its ffmpeg $ff"
+# And its own llama.cpp, the same way.
+ll=$(sed -n 's/^VERSION=\(b[0-9]*\)$/\1/p' "$HERE/../mkllama.sh")
+[ -n "$ll" ] || die "no version in mkllama.sh"
+cp "$HERE/../mkllama.sh" "$DESKTOP/files/mkllama.sh"
+sed -i '' "s/^LLAMA_VERSION=.*/LLAMA_VERSION=	$ll/" "$DESKTOP/Makefile"
+echo "=> its llama.cpp $ll"
 # And what mkpkg.sh installs from this repository, which the port doesn't fetch.
 cp "$HERE/../freebsd-releases" "$HERE/../recovery/local.lua" "$DESKTOP/files/"
 
