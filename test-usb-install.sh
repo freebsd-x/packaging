@@ -27,6 +27,9 @@ if [ -n "$REAL" ]; then
     camcontrol devlist -v | awk -v d="$REAL" '/^scbus/ { usb = / on umass-sim/ } usb && $0 ~ "[(,]" d "[,)]" { ok = 1 } END { exit !ok }' || no "not on USB"
     # (Whatever holds any of it open, a mount, a pool or swap, shows as other than r0w0e0.)
     [ "$(geom disk list "$REAL" | awk '$1 == "Mode:" { print $2 }')" = r0w0e0 ] || no "in use"
+    # (bhyve tells the machine in it that such a drive is broken, at its first flush. FreeBSD itself knows
+    # better: try that one from a real stick.)
+    case $(sysctl -n "kern.cam.da.${REAL#da}.quirks") in *NO_SYNC_CACHE*) no "it can't be told to write its cache down, which a virtual machine needs" ;; esac
 fi
 kldstat -q -m vmm || kldload vmm || exit 1
 mkdir -p "$OUT"
