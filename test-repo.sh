@@ -195,6 +195,7 @@ loader 15.2p7 second; update install installed; same "loader: the same one again
 echo signed > "$e/EFI/BOOT/BOOTX64.EFI"; loader 15.2p8 third; update install installed; same "loader: not somebody's own" "$(one) $(two)" "third signed"; none_left "" "loader: somebody's own"
 cp "$l" "$e/EFI/BOOT/BOOTX64.EFI"; chmod 555 "$e/EFI/freebsd"; loader 15.2p9 fourth; : > "$w/pending"; update install installed
 same "loader: can't be written, and the update is there" "$(one) $(two) $(of)" "third third 15.2p9"; chmod 755 "$e/EFI/freebsd"; none_left "$w/pending" "loader: can't be written"
+loader 15.2p9_1 between; FBX_UPDATE_EFI="$w/gone" update install installed; same "loader: no EFI partition, and the update is there" "$(one) $(two) $(of)" "third third 15.2p9_1"; none_left "$w/pending" "loader: no EFI partition"
 loader 15.2p10 fifth; update install installed; same "loader: made good the next time" "$(one) $(two)" "fifth fifth"; none_left "" "loader: made good"
 
 # The next release of FreeBSD: only one that FreeBSD-X lists, and that's there.
