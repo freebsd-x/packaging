@@ -156,6 +156,13 @@ if [ ! -f "$P/lib/freebsdx/ffmpeg/licence/SOURCE" ]; then
     echo "mkpkg: -S: $why" >&2
 fi
 
+# Without -Dllama= "Set up" for the AI on this computer needs FreeBSD's llama-cpp, which is slow.
+if [ ! -f "$P/lib/freebsdx/llama/licence/SOURCE" ]; then
+    why="no llama.cpp of our own in the build: packaging/mkllama.sh -o DIR, then meson configure $BUILD -Dllama=DIR"
+    [ "$STALE_OK" -eq 1 ] || die "$why (or -S for a test package)"
+    echo "mkpkg: -S: $why" >&2
+fi
+
 # The SDK's static libraries go into other people's programs: without their debug
 # information, most of their size.
 find "$P/lib" -name '*.a' -type f -exec strip -g {} +
