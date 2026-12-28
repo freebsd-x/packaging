@@ -1,7 +1,7 @@
 PORTNAME=	freebsd-x
 # Set, with GH_TUPLE, by packaging/ports/update.sh: the project version and
 # the date of the newest commit pinned, so each snapshot is an upgrade.
-DISTVERSION=	1.0.0.202612271150
+DISTVERSION=	1.0.0.202612272333
 CATEGORIES=	x11-wm wayland
 # FreeBSD-X's own ffmpeg, without its GPL parts: files/mkffmpeg.sh makes it and
 # checks it. The script and its version are packaging/mkffmpeg.sh's (update.sh).
@@ -68,53 +68,54 @@ FFMPEG_VERSION=	9.0.2
 # meson.options come from the build repo, as repo's linkfile puts them.
 USE_GITHUB=	nodefault
 # BEGIN GH_TUPLE (update.sh)
-GH_TUPLE=	freebsd-x:protocol:7dcf88f63800:protocol/include \
-		freebsd-x:xserver:99dbc6931edc:xserver/core/xserver \
+GH_TUPLE=	freebsd-x:protocol:03b0773b3596:protocol/include \
+		freebsd-x:xserver:a8773a02d250:xserver/core/xserver \
 		freebsd-x:wayland-bridge:4159e571e1ed:wayland_bridge/core/wayland-bridge \
-		freebsd-x:xkit:a0ec977c720d:xkit/sdk/xkit \
-		freebsd-x:xrender:8e40eae62797:xrender/sdk/xrender \
-		freebsd-x:xweb:cc1bd6f10b0e:xweb/sdk/xweb \
-		freebsd-x:x2d:688579bf6b33:x2d/sdk/x2d \
+		freebsd-x:xkit:7e805dae6be7:xkit/sdk/xkit \
+		freebsd-x:xrender:05aa44207fd4:xrender/sdk/xrender \
+		freebsd-x:xweb:5f83236285d3:xweb/sdk/xweb \
+		freebsd-x:x2d:1b04b0dc2893:x2d/sdk/x2d \
 		freebsd-x:x3d:91ba6c807f5a:x3d/sdk/x3d \
-		freebsd-x:xshell:32c117ad40a6:xshell/core/xshell \
+		freebsd-x:xshell:16d1ced19757:xshell/core/xshell \
 		freebsd-x:xlogin:9356cfa81d6f:xlogin/core/xlogin \
 		freebsd-x:lockscreen:e7693a1ab3b0:lockscreen/core/lockscreen \
-		freebsd-x:xdrm:723315921d1f:xdrm/kernel/xdrm \
+		freebsd-x:xdrm:04ad5f1d3710:xdrm/kernel/xdrm \
 		freebsd-x:xtfs:6d1dc73692a6:xtfs/kernel/xtfs \
-		freebsd-x:AppManager:1b2119c54acf:appmanager/apps/AppManager.xapp \
+		freebsd-x:AppManager:938669cfa8d2:appmanager/apps/AppManager.xapp \
 		freebsd-x:Archive:8e8c05b6da66:archive/apps/Archive.xapp \
-		freebsd-x:Assistant:6845327dda8c:assistant/apps/Assistant.xapp \
+		freebsd-x:Assistant:0ce8d0289c42:assistant/apps/Assistant.xapp \
 		freebsd-x:Browser:2cb52d27bb2f:browser/apps/Browser.xapp \
 		freebsd-x:Calculator:b06d1d6810f0:calculator/apps/Calculator.xapp \
 		freebsd-x:Calendar:bb21e76d9844:calendar/apps/Calendar.xapp \
 		freebsd-x:Camera:5549b98a54f6:camera/apps/Camera.xapp \
 		freebsd-x:Clock:61bfd2004d3b:clock/apps/Clock.xapp \
+		freebsd-x:Code:921248dcfd18:code/apps/Code.xapp \
 		freebsd-x:ColorPicker:ca6c1294ac39:colorpicker/apps/ColorPicker.xapp \
-		freebsd-x:Contacts:d87ceaf00ef7:contacts/apps/Contacts.xapp \
+		freebsd-x:Contacts:6ac7262113ba:contacts/apps/Contacts.xapp \
 		freebsd-x:DemoApp:b03a259b9514:demoapp/apps/DemoApp.xapp \
 		freebsd-x:DiskManager:8365e5f58c41:diskmanager/apps/DiskManager.xapp \
-		freebsd-x:Files:78ee48030ee6:files/apps/Files.xapp \
-		freebsd-x:FontManager:cb0c1ea728f0:fontmanager/apps/FontManager.xapp \
+		freebsd-x:Files:73dec877ae55:files/apps/Files.xapp \
+		freebsd-x:FontManager:25ff72ff4206:fontmanager/apps/FontManager.xapp \
 		freebsd-x:GpuDemo:255262fdddc8:gpudemo/apps/GpuDemo.xapp \
 		freebsd-x:ImageViewer:9480e56d0ecc:imageviewer/apps/ImageViewer.xapp \
-		freebsd-x:Installer:c603a79874f3:installer/apps/Installer.xapp \
-		freebsd-x:Mail:84ec0204ea77:mail/apps/Mail.xapp \
+		freebsd-x:Installer:ba08e4f1809c:installer/apps/Installer.xapp \
+		freebsd-x:Mail:5cd502305bb8:mail/apps/Mail.xapp \
 		freebsd-x:Maps:9ad3ad18848b:maps/apps/Maps.xapp \
 		freebsd-x:MusicPlayer:73d6270cbae2:musicplayer/apps/MusicPlayer.xapp \
-		freebsd-x:Notes:5c3b0e47ada3:notes/apps/Notes.xapp \
+		freebsd-x:Notes:f380cdd5ca8b:notes/apps/Notes.xapp \
 		freebsd-x:PDFViewer:c2059fce2223:pdfviewer/apps/PDFViewer.xapp \
-		freebsd-x:Recovery:d2dac9b51d55:recovery/apps/Recovery.xapp \
+		freebsd-x:Recovery:f4ced0934da2:recovery/apps/Recovery.xapp \
 		freebsd-x:Scene3D:5e3bc8f07a30:scene3d/apps/Scene3D.xapp \
-		freebsd-x:Settings:b8febcb026ca:settings/apps/Settings.xapp \
+		freebsd-x:Settings:ca39363e2a1b:settings/apps/Settings.xapp \
 		freebsd-x:TaskManager:a7dcd36ded14:taskmanager/apps/TaskManager.xapp \
-		freebsd-x:Terminal:be517b7eba30:terminal/apps/Terminal.xapp \
+		freebsd-x:Terminal:398c2463b76c:terminal/apps/Terminal.xapp \
 		freebsd-x:TextEditor:dccaca9d5fbb:texteditor/apps/TextEditor.xapp \
 		freebsd-x:VideoPlayer:f1435fda778a:videoplayer/apps/VideoPlayer.xapp \
 		freebsd-x:Weather:f0d1be3f3025:weather/apps/Weather.xapp \
 		freebsd-x:Welcome:562d5cb4b634:welcome/apps/Welcome.xapp \
-		freebsd-x:tools:e9c20519de15:tools/tools \
-		freebsd-x:scripts:ea59fe4ad413:scripts/scripts \
-		freebsd-x:build:3e888e375967:build/build
+		freebsd-x:tools:6790d3897966:tools/tools \
+		freebsd-x:scripts:0cd1d72cdb19:scripts/scripts \
+		freebsd-x:build:322c0dd04955:build/build
 # END GH_TUPLE
 
 post-extract:
