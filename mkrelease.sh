@@ -1,12 +1,14 @@
 #!/bin/sh
 # packaging/mkrelease.sh — the files of a release, as a GitHub release holds them.
 #
-#   packaging/mkrelease.sh -r pkgdir -o outdir [-i image] [-s key] [-S sources]
+#   packaging/mkrelease.sh -r pkgdir -o outdir [-a package]… [-i image] [-s key] [-S sources]
 #       [-u url] [-m MiB]
 #
 #   -r  the packages (the folder make-live.sh fills on the stick:
 #       <work>/root/usr/local/share/freebsdx-live/packages)
 #   -o  where to put the release; it must be new or empty
+#   -a  one more package, that isn't on the stick: freebsd-x-shares (mkshares.sh), which Files
+#       installs from here when somebody first opens a shared folder
 #   -i  the live image (make-live.sh's), to go with them, compressed
 #   -s  the private key to sign the catalogue with (RSA, PEM), the one whose public half the
 #       stick has (make-live.sh -K). Without one the release
@@ -28,11 +30,15 @@
 # Recovery's "reinstall" and `pkg` use it as it is: url .../releases/latest/download.
 set -eu
 
-PKGS= OUT= IMG= KEY= SRC= MAX=1900
+PKGS= OUT= IMG= KEY= SRC= MORE= MAX=1900
+NL='
+'
 URL=https://github.com/freebsd-x/packaging/releases/latest/download
-while getopts r:o:i:s:S:u:m: o; do
+while getopts r:o:a:i:s:S:u:m: o; do
     case $o in
         r) PKGS=$OPTARG ;; o) OUT=$OPTARG ;; i) IMG=$OPTARG ;; s) KEY=$OPTARG ;;
+        a) [ -f "$OPTARG" ] || { echo "mkrelease: no package $OPTARG" >&2; exit 1; }
+           MORE=$MORE$OPTARG$NL ;;
         S) SRC=$OPTARG ;; u) URL=$OPTARG ;; m) MAX=$OPTARG ;;
         *) sed -n '2,/^set -eu/p' "$0" >&2; exit 2 ;;
     esac
@@ -52,7 +58,9 @@ export LC_ALL=C
 
 say "the packages"
 n=0 renamed=0
-for f in "$PKGS"/*.pkg; do
+# (The stick's, then the ones named with -a, a line each.)
+IFS=$NL; set -f; set -- $MORE; set +f; unset IFS
+for f in "$PKGS"/*.pkg "$@"; do
     [ -f "$f" ] || die "no packages in $PKGS"
     b=${f##*/}
     s=$(printf %s "$b" | tr -c 'A-Za-z0-9._-' '_')
@@ -153,4 +161,5 @@ big=$(find "$OUT" -type f -size +$((MAX * 2048)) | head -1)
 odd=$(ls "$OUT" | grep -v '^[A-Za-z0-9._-]*$' || true)
 [ -z "$odd" ] || die "names GitHub would change: $odd"
 echo "   $files files, $(du -sh "$OUT" | cut -f1): $OUT"
+ls "$OUT"/freebsd-x-shares-[0-9]*.pkg > /dev/null 2>&1 || echo "   without freebsd-x-shares (-a): Files can't install what opens shared folders"
 [ -n "$KEY" ] || echo "   NOT SIGNED: for trying only, not for publishing"

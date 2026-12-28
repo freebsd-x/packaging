@@ -19,6 +19,7 @@ release bundles and boot images. Developer and test tools live in
 | `mkupdates.sh` | you   | The small package that tells an installed computer where its updates are, and their key |
 | `mksources.sh` | you   | Collects the source code a release must offer (GPL and the like), checked; publishes nothing |
 | `mkffmpeg.sh` | you   | Builds FreeBSD-X's own ffmpeg, without its GPL parts (LGPL) |
+| `test-release.sh` | you | Tries `mkrelease.sh` and `mksources.sh` with tiny made-up packages: seconds, no network |
 | `test-live.sh` | root  | Starts such an image in a virtual machine and signs in |
 | `test-bios.py` | you   | Starts such an image in QEMU, with a BIOS and with UEFI, and looks at the screen |
 | `ports/`      | —      | The FreeBSD ports: `x11-wm/freebsd-x`, `graphics/freebsd-x-kmod`, `net/freebsd-x-shares`; `ports/update.sh` pins them |

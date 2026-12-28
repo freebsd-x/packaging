@@ -1,10 +1,12 @@
 #!/bin/sh
 # packaging/mksources.sh — the source code that must go with a release.
 #
-#   packaging/mksources.sh -r pkgdir -o outdir [-c cachedir] [-n]
+#   packaging/mksources.sh -r pkgdir -o outdir [-a package]… [-c cachedir] [-n]
 #
 #   -r  the packages (as for mkrelease.sh)
 #   -o  where to put it; it must be new or empty
+#   -a  one more package: freebsd-x-shares, if the release has it, and the Samba it was built
+#       with (from FreeBSD: pkg fetch, or pkg create), whose source must go with it
 #   -c  keep downloads here, for the next time (default: outdir's, removed at the end)
 #   -n  only say what would be fetched, and how much
 #
@@ -18,10 +20,14 @@
 # outdir gets freebsd-x-sources.tar[.aa, .ab…] and SOURCES.txt. Nothing is published.
 set -eu
 
-PKGS= OUT= CACHE= LIST=0
-while getopts r:o:c:n o; do
+PKGS= OUT= CACHE= LIST=0 MORE=
+NL='
+'
+while getopts r:o:a:c:n o; do
     case $o in
         r) PKGS=$OPTARG ;; o) OUT=$OPTARG ;; c) CACHE=$OPTARG ;; n) LIST=1 ;;
+        a) [ -f "$OPTARG" ] || { echo "mksources: no package $OPTARG" >&2; exit 1; }
+           MORE=$MORE$OPTARG$NL ;;
         *) sed -n '2,/^set -eu/{/^set/d;s/^# \{0,1\}//p;}' "$0"; exit 2 ;;
     esac
 done
@@ -44,7 +50,8 @@ mkdir -p "$CACHE/distfiles"; CACHE=$(cd "$CACHE" && pwd)
 
 # ── Which packages ────────────────────────────────────────────────────────────
 echo "=> reading the packages' licences"
-find "$PKGS" -maxdepth 1 -name '*.pkg' ! -name data.pkg ! -name packagesite.pkg -print0 |
+{ find "$PKGS" -maxdepth 1 -name '*.pkg' ! -name data.pkg ! -name packagesite.pkg; printf %s "$MORE"; } > "$WORK/given"
+tr '\n' '\0' < "$WORK/given" |
     xargs -0 -P 4 -n 25 sh -c '
         exec > "$(mktemp "$0.XXXXXX")"      # (each its own: lines written side by side run together)
         for f; do
@@ -55,15 +62,30 @@ find "$PKGS" -maxdepth 1 -name '*.pkg' ! -name data.pkg ! -name packagesite.pkg 
 cat "$WORK"/part.* | sort > "$WORK/all"
 [ -s "$WORK/all" ] || die "no packages in $PKGS"
 ! awk -F'|' 'NF != 5' "$WORK/all" | grep . >&2 || die "can't make out these packages"
-[ "$(wc -l < "$WORK/all")" -eq "$(find "$PKGS" -maxdepth 1 -name '*.pkg' ! -name data.pkg ! -name packagesite.pkg | wc -l)" ] || die "not every package was read"
+[ "$(wc -l < "$WORK/all")" -eq "$(wc -l < "$WORK/given")" ] || die "not every package was read"
 ! grep '^unreadable|' "$WORK/all" >&2 || die "a package can't be read"
 ! grep '|$' "$WORK/all" | grep -v '^freebsd-x' >&2 || die "packages without a licence"
 awk -F'|' -v l="$COPYLEFT" '$5 ~ l' "$WORK/all" > "$WORK/copyleft"
 grep '|base/' "$WORK/copyleft" > "$WORK/base" || true
-grep -v '|base/' "$WORK/copyleft" > "$WORK/ports" || true
+grep -v '|base/' "$WORK/copyleft" | grep -v '^freebsd-x-shares|' > "$WORK/ports" || true
 [ -s "$WORK/ports" ] || die "no package here needs its source: is $PKGS the right folder?"
 ! awk -F'|' '$4 == "-"' "$WORK/ports" | grep . >&2 || die "packages that don't say their ports commit"
 echo "   $(wc -l < "$WORK/all" | tr -d ' ') packages; $(wc -l < "$WORK/ports" | tr -d ' ') from ports need their source, $(wc -l < "$WORK/base" | tr -d ' ') from FreeBSD itself"
+
+# The shared folders' helper: our own source, under the GPL as built, for the Samba it's linked with.
+# It says in the package which commits it's from, and which Samba: that very one must be here.
+shares=
+if [ "$(grep -c '^freebsd-x-shares|' "$WORK/all")" -gt 1 ]; then die "more than one freebsd-x-shares"; fi
+while IFS= read -r f; do
+    [ "$(pkg query -F "$f" %n)" = freebsd-x-shares ] || continue
+    shares=$(pkg query -F "$f" '%n %v')
+    l=$(pkg query -F "$f" %Fp | grep '/licenses/freebsd-x-shares-.*/SOURCE$') || die "$f doesn't say of which source it is"
+    tar -xOf "$f" "$l" > "$WORK/shares" 2>/dev/null && grep -q 'https://github.com/freebsd-x/xserver  *[0-9a-f]\{40\}' "$WORK/shares" || die "$f doesn't say of which source it is"
+    smb=$(sed -n 's/^with \(samba[0-9]*\) \([^ ]*\) .*/\1|\2/p' "$WORK/shares")
+    [ -n "$smb" ] || die "$f doesn't say which Samba it was built with"
+    grep -qF "$smb|" "$WORK/ports" || die "$f was built with $(echo "$smb" | tr '|' ' '): name that package too (-a), its source goes with it"
+    echo "   and $shares, with $(echo "$smb" | tr '|' ' ')"
+done < "$WORK/given"
 
 # ffmpeg, in FreeBSD-X's package: "archive sha256 address", with its recipe beside it.
 FF=usr/local/lib/freebsdx/ffmpeg own=0
@@ -184,6 +206,10 @@ T
     awk -F'|' '{ printf "%s %s\n    %s at %s\n    %s\n", $1, $2, $3, $4, $5 }' "$WORK/ports"
     if [ $own -eq 1 ]; then
         printf '\nffmpeg in FreeBSD-X (/%s): LGPL 2.1 or later\n    freebsd-x/ffmpeg/%s, made by the mkffmpeg.sh there\n' "$FF" "$ff_file"
+    fi
+    if [ -n "$shares" ]; then
+        printf '\n%s\n' "$shares"
+        sed 's/^/    /; s/ *$//' "$WORK/shares"
     fi
     if [ -s "$WORK/base" ]; then
         printf '\nFrom FreeBSD itself (version %s): the source is src.txz of that release,\nhttps://download.FreeBSD.org/releases/, and https://git.FreeBSD.org/src.git\n\n' "${base% }"
