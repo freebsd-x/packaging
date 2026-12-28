@@ -94,7 +94,12 @@ if [ -n "$problems" ]; then
 fi
 echo "   $(echo "$repos" | wc -l | tr -d ' ') repos at main"
 
-if [ "$NOBUILD" -eq 1 ] && ! ninja -C "$BUILD" -n 2>/dev/null | grep -q '^ninja: no work to do'; then
+# (The SDK's reference page is written anew at each build: that alone isn't an old build.)
+fresh() {
+    left=$(ninja -C "$BUILD" -n 2>/dev/null) || return 1
+    ! echo "$left" | grep '^\[' | grep -qv 'Generating sdk-reference '
+}
+if [ "$NOBUILD" -eq 1 ] && ! fresh; then
     [ "$STALE_OK" -eq 1 ] || die "$BUILD is older than its sources: build it (or leave out -n)"
     echo "mkpkg: -S: the build is older than its sources" >&2
 fi
@@ -143,6 +148,13 @@ install -d -m 700 "$STAGE/var/db/xblued"
 
 [ -x "$P/sbin/newfs_xtfs" ] ||
     die "no newfs_xtfs in the build: clone github.com/freebsd-x/xtfs to $SRC/kernel/xtfs, then meson setup --reconfigure $BUILD"
+
+# Without -Dffmpeg= the programs use FreeBSD's ffmpeg, which is under the GPL.
+if [ ! -f "$P/lib/freebsdx/ffmpeg/licence/SOURCE" ]; then
+    why="no ffmpeg of our own in the build: packaging/mkffmpeg.sh -o DIR, then meson configure $BUILD -Dffmpeg=DIR"
+    [ "$STALE_OK" -eq 1 ] || die "$why (or -S for a test package)"
+    echo "mkpkg: -S: $why" >&2
+fi
 
 # Smoke tests are test tools, not part of the desktop.
 rm -f "$P"/bin/freebsdx-*-smoke
