@@ -235,6 +235,7 @@ share/doc/freebsdx/app-guide.md
 share/doc/freebsdx/canvas-guide.md
 share/doc/freebsdx/games-guide.md
 share/doc/freebsdx/physics-guide.md
+share/doc/freebsdx/reference.html
 share/freebsdx/apps/AppManager.xapp/Resources/icon.svg
 share/freebsdx/apps/AppManager.xapp/manifest.json
 share/freebsdx/apps/Archive.xapp/Resources/icon.svg

@@ -23,6 +23,8 @@ ONLY_FOR_ARCHS_REASON=	the compositor and xdrm are only developed and tested on 
 # (Both install bin/startx.)
 CONFLICTS_INSTALL=	xinit
 
+DATADIR=	${PREFIX}/share/freebsdx
+
 BUILD_DEPENDS=	glslc:graphics/shaderc \
 		gmake:devel/gmake \
 		nasm:devel/nasm \
@@ -131,7 +133,7 @@ pre-configure:
 
 post-install:
 	# The boot services; freebsdx's own rc.d still starts the old xserver.
-.for svc in xsessiond xblued
+.for svc in xsessiond xblued freebsdx_started freebsdx_wifi
 	${INSTALL_SCRIPT} ${WRKSRC}/core/xserver/rc.d/${svc} \
 		${STAGEDIR}${PREFIX}/etc/rc.d/${svc}
 .endfor
@@ -142,5 +144,10 @@ post-install:
 		${STAGEDIR}${PREFIX}/etc/syslog.d/freebsdx.conf
 	${INSTALL_DATA} ${WRKSRC}/core/xserver/syslog/newsyslog-freebsdx.conf \
 		${STAGEDIR}${PREFIX}/etc/newsyslog.conf.d/freebsdx.conf
+	# The FreeBSD releases a computer may be moved to, and the boot menu's Recovery
+	# for the installer (both packaging's own: update.sh).
+	@${MKDIR} ${STAGEDIR}${DATADIR}/boot
+	${INSTALL_DATA} ${FILESDIR}/freebsd-releases ${STAGEDIR}${DATADIR}/freebsd-releases
+	${INSTALL_DATA} ${FILESDIR}/local.lua ${STAGEDIR}${DATADIR}/boot/local.lua
 
 .include <bsd.port.mk>

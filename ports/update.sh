@@ -86,6 +86,8 @@ mkdir -p "$DESKTOP/files"
 cp "$HERE/../mkffmpeg.sh" "$DESKTOP/files/mkffmpeg.sh"
 sed -i '' "s/^FFMPEG_VERSION=.*/FFMPEG_VERSION=	$ff/" "$DESKTOP/Makefile"
 echo "=> its ffmpeg $ff"
+# And what mkpkg.sh installs from this repository, which the port doesn't fetch.
+cp "$HERE/../freebsd-releases" "$HERE/../recovery/local.lua" "$DESKTOP/files/"
 
 # ── net/freebsd-x-shares ──────────────────────────────────────────────────────
 sd=0
