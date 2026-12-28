@@ -8,6 +8,8 @@
 #   sudo packaging/test-shares.sh [-k] pkgdir testdir
 #
 #   pkgdir   holds freebsd-x-shares-<version>.pkg and the freebsd-x-<version>.pkg it's for
+#            (a cache folder in it, of packages fetched before, saves fetching them again:
+#            pkg checks each against the signed catalogue all the same)
 #   testdir  the build folder with xserver_share_ops_test, and what drives it is taken from its source
 #   -k       keep the folder, to look into (the jail is stopped all the same)
 #
@@ -69,6 +71,7 @@ cp -R /usr/share/keys "$R/usr/share/keys"        # (what the packages are checke
 cp /etc/pkg/FreeBSD.conf "$IN/conf/"
 cp "$shares" "$desktop" "$IN/repo/"
 pkg repo -q "$IN/repo"
+if [ -d "$PKGS/cache" ]; then cp -R "$PKGS/cache/." "$IN/cache/"; fi
 cat > "$IN/conf/ours.conf" <<EOF
 FreeBSD-base: { enabled: yes }
 FreeBSD-ports-kmods: { enabled: no }
@@ -83,7 +86,8 @@ p update -q
 p install -q -r FreeBSD-base FreeBSD-set-minimal-jail
 mkdir -p "$R/dev" "$R/tmp"
 chmod 1777 "$R/tmp"
-jail -c name="$NAME" path="$R" host.hostname="$NAME" vnet persist mount.devfs devfs_ruleset=4 >/dev/null
+jail -c name="$NAME" path="$R" host.hostname="$NAME" vnet persist mount.devfs devfs_ruleset=4 \
+    allow.chflags >/dev/null        # (some of the base system's files are marked as not to be changed)
 ifconfig -j "$NAME" lo0 inet 127.0.0.1/8 up
 # What the base system's scripts would have made, and it starting up.
 jexec "$NAME" pwd_mkdb -p /etc/master.passwd
