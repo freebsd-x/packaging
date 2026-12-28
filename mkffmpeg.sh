@@ -29,6 +29,9 @@ while getopts o:w:j: o; do
     esac
 done
 die() { echo "mkffmpeg: $*" >&2; exit 1; }
+# Started by a port, make's own settings come along (ARCH=amd64), and would go before those
+# configure finds (ARCH=x86): the assembly would be left out.
+unset MAKEFLAGS MFLAGS MAKELEVEL
 SELF=$(realpath "$0")
 [ -n "$OUT" ] || die "where to put it? (-o)"
 for t in gmake nasm pkg-config; do command -v $t >/dev/null || die "$t is needed (pkg install $t)"; done
