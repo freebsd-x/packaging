@@ -156,6 +156,10 @@ if [ ! -f "$P/lib/freebsdx/ffmpeg/licence/SOURCE" ]; then
     echo "mkpkg: -S: $why" >&2
 fi
 
+# The SDK's static libraries go into other people's programs: without their debug
+# information, most of their size.
+find "$P/lib" -name '*.a' -type f -exec strip -g {} +
+
 # Smoke tests are test tools, not part of the desktop.
 rm -f "$P"/bin/freebsdx-*-smoke
 
