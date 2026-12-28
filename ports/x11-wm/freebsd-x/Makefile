@@ -59,8 +59,9 @@ USE_GL=		egl gbm glesv2
 USE_LDCONFIG=	yes
 
 # No unit tests in the package, and no automagic dependency on gtest; voice
-# input (whisper.cpp) always, so every package's Assistant can listen.
-MESON_ARGS=	-Dtests=disabled -Dvoice=enabled \
+# input (whisper.cpp) always, so every package's Assistant can listen. The helper
+# for shared folders needs Samba: it's a port of its own, net/freebsd-x-shares.
+MESON_ARGS=	-Dtests=disabled -Dvoice=enabled -Dwindows_shares=disabled \
 		-Dffmpeg=${WRKDIR}/ffmpeg-own
 
 FFMPEG_VERSION=	9.0.2
