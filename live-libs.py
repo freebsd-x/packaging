@@ -27,8 +27,10 @@ def is_elf(path):
 
 
 def needed(path):
+    """(the libraries it asks for, the folders of its own it has them looked for in first)"""
     out = subprocess.run(["readelf", "-d", path], capture_output=True, text=True, check=True).stdout
-    return re.findall(r"NEEDED.*\[(.*?)\]", out)
+    own = ":".join(re.findall(r"\((?:RUNPATH|RPATH)\).*\[(.*?)\]", out)).replace("$ORIGIN", "/" + os.path.relpath(os.path.dirname(path), root))
+    return re.findall(r"NEEDED.*\[(.*?)\]", out), [os.path.normpath(d)[1:] for d in own.split(":") if d.startswith("/")]
 
 
 def in_list(path):
@@ -48,13 +50,13 @@ if not any(os.path.basename(p) == "freebsdx" for p in todo):
 seen, bad = set(), {}
 while todo:
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        found = list(pool.map(lambda p: (p, needed(p)), todo))
+        found = list(pool.map(lambda p: (p, *needed(p)), todo))
     seen |= todo
     todo = set()
-    for path, names in found:
+    for path, names, own in found:
         for name in names:
             # (one asked for by its whole path, as pdfium's is, is there or nowhere)
-            for d in [os.path.dirname(name)[1:]] if name.startswith("/") else DIRS:
+            for d in [os.path.dirname(name)[1:]] if name.startswith("/") else (*own, *DIRS):
                 lib = os.path.join(root, d, os.path.basename(name))
                 if os.path.exists(lib) and in_list(lib) and in_list(os.path.realpath(lib)):
                     todo.add(os.path.realpath(lib))
