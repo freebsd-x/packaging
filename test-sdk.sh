@@ -1,5 +1,5 @@
 #!/bin/sh
-# Someone outside with nothing but the package: makes both starter apps with `xpkg new`,
+# Someone outside with nothing but the package: makes the starter apps with `xpkg new`,
 # builds them against the package's headers and library, and starts them on its desktop
 # without a screen. As a normal user, in a temporary folder; the installed system isn't
 # touched, and nothing is read from the source tree.
@@ -24,7 +24,7 @@ tar -xf "$pkg" -C "$w/root" 2>/dev/null || tar -xPf "$pkg" -C "$w/root" -s '|^/|
 u=$w/root/usr/local
 [ -x "$u/bin/xpkg" ] && [ -f "$u/libdata/pkgconfig/fbx-ui.pc" ] || fail "the package has no SDK"
 # (Installed, the prefix is /usr/local; here it's where the package was unpacked.)
-sed "s|^prefix=.*|prefix=$u|" "$u/libdata/pkgconfig/fbx-ui.pc" > "$w/pc/fbx-ui.pc"
+for f in "$u"/libdata/pkgconfig/fbx-*.pc; do sed "s|^prefix=.*|prefix=$u|" "$f" > "$w/pc/${f##*/}"; done
 echo "welcome.done=1" > "$w/home/.config/freebsd-x/config"
 
 # Nothing of the caller's session: no display, no socket, no log of a live desktop.
@@ -36,7 +36,7 @@ clean() {
 }
 cd "$w"
 
-build() {   # Name folder [--canvas]
+build() {   # Name folder [--canvas, --game or --3d]
     clean xpkg new "$1" ${3:-} > "$w/$1.txt" 2>&1 || fail "xpkg new $1" "$w/$1.txt"
     [ -f "$w/$2/meson.build" ] || fail "xpkg new $1 made no $2" "$w/$1.txt"
     { cd "$w/$2" && clean meson setup build && clean ninja -C build -j2; } >> "$w/$1.txt" 2>&1 || fail "$1 doesn't build" "$w/$1.txt"
@@ -50,6 +50,10 @@ build() {   # Name folder [--canvas]
 build Timer timer & a=$!
 build Pad pad --canvas & b=$!
 bad=0
+wait $a || bad=1
+wait $b || bad=1
+build Catch catch --game & a=$!
+build Robot robot --3d & b=$!
 wait $a || bad=1
 wait $b || bad=1
 [ $bad = 0 ] || exit 1
@@ -85,7 +89,7 @@ while [ ! -S "$w/x.sock" ]; do
     sleep 0.5
 done
 sleep 1
-for n in timer pad $names; do
+for n in timer pad catch robot $names; do
     clean "$w/$n/build/$n" > "$w/$n-run.txt" 2>&1 & app=$!
     i=0
     until grep -q 'Painting frame' "$w/$n-run.txt"; do
