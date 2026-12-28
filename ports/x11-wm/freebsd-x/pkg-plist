@@ -237,8 +237,8 @@ lib/freebsdx/llama/licence/SOURCE
 lib/freebsdx/llama/licence/mkllama.sh
 lib/libbox2d.a
 lib/libfbx-ui.so
-lib/libfbx-ui.so.1.0.0
 lib/libfbx-ui.so.3
+lib/libfbx-ui.so.3.0.0
 lib/libx3d.a
 lib/libx3d_view.a
 lib/libxgame.a

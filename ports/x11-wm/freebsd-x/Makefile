@@ -1,7 +1,7 @@
 PORTNAME=	freebsd-x
 # Set, with GH_TUPLE, by packaging/ports/update.sh: the project version and
 # the date of the newest commit pinned, so each snapshot is an upgrade.
-DISTVERSION=	1.0.0.202612281150
+DISTVERSION=	1.0.0.202612281941
 CATEGORIES=	x11-wm wayland
 # FreeBSD-X's own ffmpeg, without its GPL parts: files/mkffmpeg.sh makes it and
 # checks it; and its own llama.cpp, with code for each kind of processor, which
@@ -79,11 +79,11 @@ LLAMA_VERSION=	b10975
 USE_GITHUB=	nodefault
 # BEGIN GH_TUPLE (update.sh)
 GH_TUPLE=	freebsd-x:protocol:32bea66c86cd:protocol/include \
-		freebsd-x:xserver:ff91d49bbf78:xserver/core/xserver \
+		freebsd-x:xserver:18735fd1548f:xserver/core/xserver \
 		freebsd-x:wayland-bridge:4159e571e1ed:wayland_bridge/core/wayland-bridge \
-		freebsd-x:xkit:40bfb76bbaff:xkit/sdk/xkit \
+		freebsd-x:xkit:24f4113125af:xkit/sdk/xkit \
 		freebsd-x:xrender:e756b5209f2c:xrender/sdk/xrender \
-		freebsd-x:xweb:1d626788a19e:xweb/sdk/xweb \
+		freebsd-x:xweb:57fb4b5f54f6:xweb/sdk/xweb \
 		freebsd-x:x2d:4b628acdc0d7:x2d/sdk/x2d \
 		freebsd-x:x3d:1f54dae9697b:x3d/sdk/x3d \
 		freebsd-x:xgame:e982b1e559cd:xgame/sdk/xgame \
@@ -100,7 +100,7 @@ GH_TUPLE=	freebsd-x:protocol:32bea66c86cd:protocol/include \
 		freebsd-x:Calendar:bb21e76d9844:calendar/apps/Calendar.xapp \
 		freebsd-x:Camera:5549b98a54f6:camera/apps/Camera.xapp \
 		freebsd-x:Clock:61bfd2004d3b:clock/apps/Clock.xapp \
-		freebsd-x:Code:2d91dec1de54:code/apps/Code.xapp \
+		freebsd-x:Code:25347c376d38:code/apps/Code.xapp \
 		freebsd-x:ColorPicker:ca6c1294ac39:colorpicker/apps/ColorPicker.xapp \
 		freebsd-x:Contacts:6ac7262113ba:contacts/apps/Contacts.xapp \
 		freebsd-x:DemoApp:b03a259b9514:demoapp/apps/DemoApp.xapp \
@@ -109,7 +109,7 @@ GH_TUPLE=	freebsd-x:protocol:32bea66c86cd:protocol/include \
 		freebsd-x:FontManager:25ff72ff4206:fontmanager/apps/FontManager.xapp \
 		freebsd-x:GpuDemo:255262fdddc8:gpudemo/apps/GpuDemo.xapp \
 		freebsd-x:ImageViewer:9480e56d0ecc:imageviewer/apps/ImageViewer.xapp \
-		freebsd-x:Installer:ba08e4f1809c:installer/apps/Installer.xapp \
+		freebsd-x:Installer:68cd9a33fc1f:installer/apps/Installer.xapp \
 		freebsd-x:Mail:5cd502305bb8:mail/apps/Mail.xapp \
 		freebsd-x:Maps:9ad3ad18848b:maps/apps/Maps.xapp \
 		freebsd-x:MusicPlayer:51d2149ee200:musicplayer/apps/MusicPlayer.xapp \
@@ -117,7 +117,7 @@ GH_TUPLE=	freebsd-x:protocol:32bea66c86cd:protocol/include \
 		freebsd-x:PDFViewer:c2059fce2223:pdfviewer/apps/PDFViewer.xapp \
 		freebsd-x:Recovery:f4ced0934da2:recovery/apps/Recovery.xapp \
 		freebsd-x:Scene3D:ad4935458c17:scene3d/apps/Scene3D.xapp \
-		freebsd-x:Settings:ca39363e2a1b:settings/apps/Settings.xapp \
+		freebsd-x:Settings:812a1c8af30c:settings/apps/Settings.xapp \
 		freebsd-x:TaskManager:a7dcd36ded14:taskmanager/apps/TaskManager.xapp \
 		freebsd-x:Terminal:398c2463b76c:terminal/apps/Terminal.xapp \
 		freebsd-x:TextEditor:dccaca9d5fbb:texteditor/apps/TextEditor.xapp \
@@ -125,8 +125,8 @@ GH_TUPLE=	freebsd-x:protocol:32bea66c86cd:protocol/include \
 		freebsd-x:Weather:f0d1be3f3025:weather/apps/Weather.xapp \
 		freebsd-x:Welcome:562d5cb4b634:welcome/apps/Welcome.xapp \
 		freebsd-x:tools:96a0b55ad697:tools/tools \
-		freebsd-x:scripts:ecdda909a22b:scripts/scripts \
-		freebsd-x:build:517219bc2c12:build/build
+		freebsd-x:scripts:2de5591e8c12:scripts/scripts \
+		freebsd-x:build:dbf5aab9ef9c:build/build
 # END GH_TUPLE
 
 post-extract:

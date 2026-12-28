@@ -1,6 +1,6 @@
 PORTNAME=	freebsd-x-shares
 # Set, with GH_TUPLE, by packaging/ports/update.sh.
-DISTVERSION=	1.0.0.202612281120
+DISTVERSION=	1.0.0.202612281600
 CATEGORIES=	net
 
 MAINTAINER=	freebsd-x@users.noreply.github.com
@@ -19,8 +19,8 @@ RUN_DEPENDS=	freebsd-x>0:x11-wm/freebsd-x
 USES=		compiler:c++20-lang pkgconfig
 USE_GITHUB=	nodefault
 GH_TUPLE=	freebsd-x:protocol:32bea66c86cd:protocol/include \
-		freebsd-x:xserver:ff91d49bbf78:xserver/core/xserver \
-		freebsd-x:build:517219bc2c12:build/build
+		freebsd-x:xserver:18735fd1548f:xserver/core/xserver \
+		freebsd-x:build:dbf5aab9ef9c:build/build
 
 SOURCE_MIT=	${WRKSRC}/core/xserver/LICENSE
 PLIST_FILES=	bin/xsmb
