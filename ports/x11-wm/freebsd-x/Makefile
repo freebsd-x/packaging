@@ -51,6 +51,7 @@ LIB_DEPENDS=	libcups.so:print/cups \
 		libopenh264.so:multimedia/openh264 \
 		libpdfium.so:graphics/pdfium \
 		libpng16.so:graphics/png \
+		libsqlite3.so:databases/sqlite3 \
 		libudev.so:devel/libudev-devd \
 		libvulkan.so:graphics/vulkan-loader \
 		libwayland-server.so:graphics/wayland \
