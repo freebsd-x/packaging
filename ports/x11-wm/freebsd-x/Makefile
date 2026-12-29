@@ -40,8 +40,7 @@ RUN_DEPENDS=	mesa-dri>0:graphics/mesa-dri \
 		noto-basic>0:x11-fonts/noto-basic \
 		noto-emoji>0:x11-fonts/noto-emoji \
 		noto-sans-kr>0:x11-fonts/noto-sans-kr
-LIB_DEPENDS=	libcups.so:print/cups \
-		libcurl.so:ftp/curl \
+LIB_DEPENDS=	libcurl.so:ftp/curl \
 		libdav1d.so:multimedia/dav1d \
 		libdrm.so:graphics/libdrm \
 		libfontconfig.so:x11-fonts/fontconfig \
