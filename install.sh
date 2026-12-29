@@ -89,6 +89,12 @@ while [ -n "$(live)" ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
 stuck=$(live)
 if [ -n "$stuck" ]; then
     echo "a desktop did not close in 10 s; ending it"
+    # Where each stood, into the system log (the kernel's side too: a display waking, or the
+    # VT given back, was where 2026-12-30's waited, and the desktop's own log had ended).
+    for pid in $stuck; do
+        echo "where $pid stood:"
+        procstat -kk "$pid" 2>&1 | head -40
+    done
     kill -KILL $stuck
     sleep 1
 fi
