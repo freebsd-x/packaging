@@ -60,6 +60,7 @@ mkdir -p build && cd build
     --extra-cflags=-I/usr/local/include --extra-ldflags=-L/usr/local/lib --enable-rpath \
     --enable-shared --disable-static --enable-pic --disable-debug --disable-doc \
     --disable-gpl --disable-nonfree --disable-version3 --disable-autodetect --disable-network \
+    --disable-filter=codecview --disable-filter=perlin \
     --disable-programs --enable-ffmpeg --enable-pthreads \
     --enable-zlib --enable-bzlib --enable-lzma --enable-libdav1d --enable-libwebp --enable-libopenh264 \
     > configure.txt 2>&1 || { tail -20 configure.txt >&2; die "configure failed (workdir's build/ffbuild/config.log)"; }
@@ -70,6 +71,10 @@ for c in LIBOPENH264_ENCODER V4L2_INDEV LAVFI_INDEV AAC_ENCODER MJPEG_ENCODER PN
          H264_DECODER HEVC_DECODER VP8_DECODER VP9_DECODER LIBDAV1D_DECODER AAC_DECODER MP3_DECODER OPUS_DECODER VORBIS_DECODER FLAC_DECODER \
          FPS_FILTER SCALE_FILTER PAD_FILTER SETSAR_FILTER TESTSRC_FILTER; do
     grep -q "^#define CONFIG_$c 1" config.h config_components.h || die "$c is missing"
+done
+# Built even with --disable-gpl, from files under the GPL alone (qp_table.c, perlin.c).
+for c in CODECVIEW_FILTER PERLIN_FILTER; do
+    ! grep -q "^#define CONFIG_$c 1" config.h config_components.h || die "$c is in it (GPL-only code)"
 done
 [ "$(uname -m)" != amd64 ] || grep -q '^#define HAVE_X86ASM 1' config.h || die "nasm isn't used"
 
