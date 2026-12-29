@@ -549,14 +549,31 @@ umount /media/ada0s1; umount /media/ada0s2
 # The system as it was installed, with today's accounts: made, and looked into. (Going back,
 # after it, is what the next start is; the one after that starts this.)
 grep -q "^fresh" /var/run/freebsdx-recovery.list && say "can be reset, it says" || say "FAIL it does not say that it can be reset"
+# (Its own files broken first, as somebody might: none of that may come along, its name and networks do.)
+if mkdir -p /tmp/r && zpool import -f -N -R /tmp/r zroot && mount -t zfs "$(zpool get -H -o value bootfs zroot)" /tmp/r; then
+    cp -p /tmp/r/etc/rc.conf /tmp/rc.was; cp -p /tmp/r/boot/loader.conf /tmp/loader.was
+    printf 'kld_list="fbx_not_there"\nxsessiond_enable="NO"\nifconfig_fbx0="inet 192.0.2.7/24"\nif broken\n' >> /tmp/r/etc/rc.conf
+    echo 'vfs.root.mountfrom="zfs:nowhere"' >> /tmp/r/boot/loader.conf
+    umount /tmp/r && zpool export zroot && say "broken first" || say "FAIL the broken system's disk is still in use"
+else say "FAIL the system's files could not be broken"; fi
 echo what=reset | run reset
 if mkdir -p /tmp/r && zpool import -f -N -R /tmp/r zroot && e=$(zfs list -H -o name -r zroot/ROOT | grep '/reset\.') && mount -t zfs "$e" /tmp/r; then
     [ "$(zpool get -H -o value bootfs zroot)" = "$e" ] && say "starts it ok" || say "FAIL the computer does not start the reset system"
     [ ! -e /tmp/r/var/db/fbx-added ] && [ ! -e /tmp/r/etc/rc.local ] && say "nothing added since ok" || say "FAIL the reset system has what was added later"
+    grep -q 'fbx_not_there\|xsessiond_enable="NO"\|if broken' /tmp/r/etc/rc.conf || grep -q nowhere /tmp/r/boot/loader.conf && say "FAIL what was broken came along" || say "the system's files as installed ok"
+    sh -n /tmp/r/etc/rc.conf && grep -q '^hostname="tryout"' /tmp/r/etc/rc.conf && grep -q '^ifconfig_fbx0="inet 192.0.2.7/24"' /tmp/r/etc/rc.conf && say "its name and networks ok" || { say "FAIL its name or networks"; cat /tmp/r/etc/rc.conf; }
+    grep -q fbx_not_there /tmp/r/var/backups/before-reset/rc.conf && [ "$(stat -f %Lp /tmp/r/var/backups/before-reset)" = 700 ] && say "the old ones put aside ok" || say "FAIL the old files are not there to look at"
+    [ -s /tmp/r/etc/fstab ] || say "FAIL no fstab"
     # (Its own mark, to tell the copies of this script apart.)
     sed 's/FBX''SCRIPTTEXT\./FBX''SCRIPTTEXT, of the reset system./' /etc/rc.local.installed > /tmp/r/etc/rc.local && chmod 755 /tmp/r/etc/rc.local && sed -i '' '/^ttyu0/s/onifconsole/off/' /tmp/r/etc/ttys || say "FAIL no script for the reset system"
     umount /tmp/r
 else say "FAIL no reset system"; fi
+# (The broken one whole again: an earlier start of this test's is still to come from it.)
+for e in $(zfs list -H -o name -d 1 zroot/ROOT | grep '^zroot/ROOT/' | grep -v '/reset\.'); do
+    mount -t zfs "$e" /tmp/r || { say "FAIL $e could not be opened"; continue; }
+    grep -q fbx_not_there /tmp/r/etc/rc.conf && { cp -p /tmp/rc.was /tmp/r/etc/rc.conf; cp -p /tmp/loader.was /tmp/r/boot/loader.conf; }
+    umount /tmp/r
+done
 zpool export zroot || say "FAIL the reset system's disk is still in use"
 printf 'what=goback\nenv=before-try\n' | run goback
 printf 'what=password\nlogin=sam\npassword_hash=%s\n' "$(openssl passwd -6 trythat)" | run password
