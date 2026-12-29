@@ -500,7 +500,7 @@ if [ -e /var/db/fbx-tried ]; then
         say "overwritten once more: $(found) left"
         head -20 /var/tmp/hits
     }
-    n=$(found); [ "${n:-0}" -gt 0 ] && { say "known text is on the disk ok ($n)"; grep SCRIPT /var/tmp/hits; } || say "FAIL the known text cannot be found even before"
+    n=$(found); [ "${n:-0}" -gt 0 ] && { say "known text is on the disk ok ($n)"; grep SCRIPT /var/tmp/hits || :; } || say "FAIL the known text cannot be found even before"
     printf 'sam\ntrythis' | $X unlock && say "unlock ok" || say "FAIL unlock"
     cat /var/run/freebsdx-recovery.list
     ( while sleep 10; do tail -1 /var/log/freebsdx-recovery.log; grep -E "^(percent|say)=" /var/run/freebsdx-recovery | tr '\n' ' '; echo; done ) & w=$!
@@ -699,12 +699,14 @@ if [ -n "$again" ]; then
     grep "^The loader:" /var/log/freebsdx-update.log; ls -lR /boot/efi/EFI
     grep -qa FBXNEWLOADER /boot/loader.efi && cmp /boot/loader.efi /boot/efi/EFI/freebsd/loader.efi && cmp /boot/loader.efi /boot/efi/EFI/BOOT/BOOTX64.EFI &&
         [ ! -e /var/db/freebsdx-loader ] && say "new loader ok" || say "FAIL the loader on the EFI partition was not renewed"
-    # The recovery partition gets the same: as if this system had started since. (pkg keeps no copy of
+    # The recovery partition gets the same, of what it has (the loader; not libbegemot, which the
+    # stick it's a copy of doesn't have): as if this system had started since. (pkg keeps no copy of
     # what it takes from a folder; fetched, there's one.)
     mkdir -p /var/cache/pkg; cp $D/repo/FreeBSD-*p99.pkg /var/cache/pkg/
     FBX_UPDATE_BOOTED=$(($(date +%s) + 60)) lockf -t 120 /var/run/freebsdx-recovery.lock $U recovery; cat /var/log/freebsdx-recovery.log
     mkdir -p /tmp/r && fsck_ffs -n /dev/gpt/fbx-recovery > /dev/null && mount -r /dev/gpt/fbx-recovery /tmp/r && [ -e /tmp/r/etc/freebsdx-recovery ] &&
-        [ "$(pkg --rootdir /tmp/r query %v FreeBSD-libbegemot)" = "${old}p99" ] && grep -qa FBXNEWLOADER /tmp/r/boot/loader.efi &&
+        [ "$(pkg --rootdir /tmp/r query %v FreeBSD-bootloader)" = "$(pkg query %v FreeBSD-bootloader)" ] && ! pkg --rootdir /tmp/r query %v FreeBSD-libbegemot &&
+        grep -qa FBXNEWLOADER /tmp/r/boot/loader.efi &&
         say "recovery refreshed ok" || say "FAIL the recovery partition was not refreshed"
     umount /tmp/r
     e=$(bectl list -H | awk '$1 ~ /^reset\./ { print $1; exit }')
