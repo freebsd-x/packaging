@@ -261,6 +261,18 @@ refresh "$now"; want "recovery: and made good the next time" "$(rhas)" "$here $f
 want "recovery: its mark is as old as it was" "$(stat -f %Sm -t %Y%m%d%H%M "$rec/etc/freebsdx-recovery")" 202601020304
 [ ! -e "$w/rdone.half" ] && [ -s "$w/rdone" ] || { echo "FAIL recovery: not noted" >&2; exit 1; }
 refresh "$now"; want "recovery: nothing to do" "$(wc -c < "$w/rlog" | tr -d ' ')" 0
+# Files a package has that aren't there: only those that the installer's stick leaves out may be.
+missing() {    # files…: the partition looked at again, where these aren't
+    { echo '#!/bin/sh'; echo 'case "$*" in *"check -s -q freebsd-x") '; for f; do echo "echo 'freebsd-x-1: $f' >&2"; done; echo "exit 1 ;; esac; exec $w/rpkg \"\$@\""; } > "$w/lacks"; chmod +x "$w/lacks"
+    rm -f "$w/rdone"; : > "$w/rdone.half"; touch -r "$rec/etc/freebsdx-recovery" "$w/rdone.half"; refresh "$now" "$w/lacks"
+}
+missing "missing file /usr/local/include/freebsdx/a.h" "missing file /usr/local/lib/libx.a" "missing file /usr/local/share/doc/freebsdx/g.md"
+want "recovery: whole without what only developers need" "$(ls "$rec/etc") $(ls "$w" | grep rdone)" "freebsdx-recovery rdone"
+for f in "missing file /usr/local/bin/freebsdx" "checksum mismatch for /usr/local/include/freebsdx/a.h" "missing file /usr/local/lib/libfbx-ui.so"; do
+    missing "missing file /usr/local/include/freebsdx/a.h" "$f"; want "recovery: not whole: $f" "$(ls "$rec/etc")" ""
+    refresh "$now"; want "recovery: and whole again" "$(ls "$rec/etc")" freebsdx-recovery
+done
+missing; want "recovery: not whole where nobody says why" "$(ls "$rec/etc")" ""; refresh "$now"
 echo secret > "$w/nets"; printf '#!/bin/sh\nprintf "%%b" "$(cat %s/on)"\n' "$w" > "$w/zpool"; chmod +x "$w/zpool"
 : > "$w/on"; refresh "$now"; want "recovery: nor where it can't be told" "$(ls "$rec/etc")" freebsdx-recovery
 echo 'zroot\t9G\n\t/dev/ada0p4.eli\t9G' > "$w/on"; refresh "$now"; want "recovery: no Wi-Fi passwords from an encrypted disk" "$(ls "$rec/etc")" freebsdx-recovery
