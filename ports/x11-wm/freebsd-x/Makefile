@@ -48,6 +48,7 @@ LIB_DEPENDS=	libcurl.so:ftp/curl \
 		libharfbuzz.so:print/harfbuzz \
 		libinput.so:x11/libinput \
 		libopenh264.so:multimedia/openh264 \
+		libopus.so:audio/opus \
 		libpdfium.so:graphics/pdfium \
 		libpng16.so:graphics/png \
 		libsqlite3.so:databases/sqlite3 \
