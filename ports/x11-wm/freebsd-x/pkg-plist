@@ -1,4 +1,3 @@
-bin/appmanager
 bin/archive
 bin/assistant
 bin/browser
@@ -70,6 +69,7 @@ include/freebsdx/shared/app_data.h
 include/freebsdx/shared/aside.h
 include/freebsdx/shared/icons.h
 include/freebsdx/shared/logger.h
+include/freebsdx/shared/marked_letters.h
 include/freebsdx/shared/personal_data.h
 include/freebsdx/shared/protocol.h
 include/freebsdx/shared/protocol/app_settings.h
@@ -264,8 +264,6 @@ share/doc/freebsdx/canvas-guide.md
 share/doc/freebsdx/games-guide.md
 share/doc/freebsdx/physics-guide.md
 share/doc/freebsdx/reference.html
-share/freebsdx/apps/AppManager.xapp/Resources/icon.svg
-share/freebsdx/apps/AppManager.xapp/manifest.json
 share/freebsdx/apps/Archive.xapp/Resources/icon.svg
 share/freebsdx/apps/Archive.xapp/manifest.json
 share/freebsdx/apps/Assistant.xapp/Resources/freebsdx-local-model

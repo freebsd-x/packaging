@@ -93,7 +93,6 @@ GH_TUPLE=	freebsd-x:protocol:32bea66c86cd:protocol/include \
 		freebsd-x:lockscreen:e7693a1ab3b0:lockscreen/core/lockscreen \
 		freebsd-x:xdrm:513af7baaa9d:xdrm/kernel/xdrm \
 		freebsd-x:xtfs:6d1dc73692a6:xtfs/kernel/xtfs \
-		freebsd-x:AppManager:938669cfa8d2:appmanager/apps/AppManager.xapp \
 		freebsd-x:Archive:8e8c05b6da66:archive/apps/Archive.xapp \
 		freebsd-x:Assistant:372582f83b15:assistant/apps/Assistant.xapp \
 		freebsd-x:Browser:2cb52d27bb2f:browser/apps/Browser.xapp \
