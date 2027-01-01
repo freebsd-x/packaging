@@ -649,6 +649,13 @@ grep '^kld_list="xdrm xdrm_fb"' /etc/rc.conf || say "FAIL the driver for this di
 [ -f /boot/firmware/rtw88/rtw8723d_fw.bin ] || say "FAIL no Wi-Fi firmware"
 mount | grep -q /boot/efi || say "FAIL no /boot/efi"
 swapinfo | grep -q nda || say "FAIL no swap"
+# /tmp in memory (it was a dataset, emptied at each start), no bigger than a quarter of it.
+# (mount -p doesn't show tmpfs's size: its own is looked at, in KB, and fstab.)
+mount -p | awk '$2 == "/tmp" && $3 == "tmpfs" && $4 ~ /nosuid/ { ok = 1 } END { exit !ok }' &&
+    [ "$(df -k /tmp | awk 'NR == 2 { print $2 }')" -le 2097152 ] && grep -q '^tmpfs[[:space:]]*/tmp[[:space:]].*size=' /etc/fstab &&
+    say "tmp in memory ok" ||
+    say "FAIL /tmp isn't in memory: $(mount -p | awk '$2 == "/tmp"'); $(df -k /tmp | awk 'NR == 2'); $(grep /tmp /etc/fstab)"
+zfs list -H -o name zroot/tmp 2>/dev/null && say "FAIL a zroot/tmp dataset"
 if geli status; then
     zpool status zroot | grep -q 'nda0p4\.eli' && swapinfo | grep -q 'nda0p3\.eli' && say "encrypted ok" || say "FAIL not all of it is encrypted"
 fi
