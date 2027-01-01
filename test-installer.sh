@@ -101,6 +101,7 @@ off 60
 tell
 grep -q "LIVE: desktop ok" "$LOG" || { say FAIL; exit 1; }
 grep -q "LIVE: tmp in memory ok" "$LOG" || { say "FAIL /tmp isn't in memory"; exit 1; }
+grep -q "LIVE: sign-in first ok" "$LOG" || { say "FAIL the sign-in screen isn't first"; exit 1; }
 
 say "=> Recovery, by itself"
 truncate -s 2G "$OUT/files.raw"		# (a stick, for people's files)

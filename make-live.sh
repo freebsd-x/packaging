@@ -656,6 +656,15 @@ mount -p | awk '$2 == "/tmp" && $3 == "tmpfs" && $4 ~ /nosuid/ { ok = 1 } END { 
     say "tmp in memory ok" ||
     say "FAIL /tmp isn't in memory: $(mount -p | awk '$2 == "/tmp"'); $(df -k /tmp | awk 'NR == 2'); $(grep /tmp /etc/fstab)"
 zfs list -H -o name zroot/tmp 2>/dev/null && say "FAIL a zroot/tmp dataset"
+# The sign-in screen before the network: xsessiond ordered before netif, and its first line,
+# said before syslogd was up, kept for it with its time (a keeper is still there).
+order=$(rcorder /etc/rc.d/* /usr/local/etc/rc.d/* 2>/dev/null | sed 's|.*/||' | grep -n -x -E 'xsessiond|netif|syslogd' | tr '\n' ' ')
+case "$order" in
+    *:xsessiond\ *:netif\ *:syslogd\ ) grep -q 'xsessiond\[[0-9]*\]: xsessiond: started' /var/log/freebsdx.log &&
+        [ "$(pgrep -x xsessiond | wc -l | tr -d ' ')" = 2 ] && say "sign-in first ok" ||
+        say "FAIL xsessiond's first lines: $(grep -c 'xsessiond: started' /var/log/freebsdx.log) in freebsdx.log, $(pgrep -x xsessiond | wc -l | tr -d ' ') xsessiond";;
+    *) say "FAIL the start's order: $order";;
+esac
 if geli status; then
     zpool status zroot | grep -q 'nda0p4\.eli' && swapinfo | grep -q 'nda0p3\.eli' && say "encrypted ok" || say "FAIL not all of it is encrypted"
 fi
